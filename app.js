@@ -21,12 +21,14 @@
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-    eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.7-.5"/>'
+    eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.7-.5"/>',
+    note: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>'
   };
 
   const state = {
     visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
-    editId: null, form: null, loading: false, offline: false
+    editId: null, form: null, loading: false, offline: false, gastoView: 'mes'
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -339,8 +341,7 @@
       : '<p class="note">Todavía no hay respuestas.</p>';
 
     const actividad = [
-      card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
-      card('Visitas por año', null, hbars(yearItems)),
+      card('Visitas', 'Últimos 12 meses y por año', columns(mesVis, String) + '<div class="chart-sub">Por año</div>' + hbars(yearItems)),
       card('Día de la semana', 'Días con más visitas', diaItems.length ? hbars(diaItems) : '<p class="note">Sin fechas válidas.</p>'),
       card('Momento del día', 'Desayuno, comida, merienda o cena', hbars(momentoItems))
     ];
@@ -354,9 +355,15 @@
       card('Nota por tipo de sitio', null, avgTable(porTipo, dec)),
       card('Nota por ciudad', null, avgTable(porCiudad, dec))
     ];
+    const gastoBody = state.gastoView === 'anio'
+      ? (gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos por año.</p>')
+      : columns(mesGasto, (n) => nf0.format(Math.round(n)));
+    const gastoSub = state.gastoView === 'anio' ? 'Gasto total por año' : (gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes));
+    const gastoCard = '<section class="card"><div class="seg card-seg" role="radiogroup" aria-label="Periodo de gasto">' +
+      [['mes', 'Gasto por mes'], ['anio', 'Gasto por año']].map((o) => '<button type="button" role="radio" aria-checked="' + (state.gastoView === o[0]) + '" data-gasto-view="' + o[0] + '">' + o[1] + '</button>').join('') +
+      '</div><p class="sub">' + esc(gastoSub) + '</p><div class="cbody">' + gastoBody + '</div></section>';
     const gasto = [
-      card('Gasto por año', null, gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos apuntados.</p>'),
-      card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
+      gastoCard,
       card('Gasto medio por ciudad', 'Por comida', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>'),
       card('Consumo', 'En el local o a domicilio', hbars(servicioItems))
     ];
@@ -396,7 +403,9 @@
     $('#rows').innerHTML = list.length ? list.map((v) =>
       '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div class="v-main"><div class="nm">' + esc(v.restaurante) + '</div></div>' +
       '<div class="v-score"><span class="nt"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>' + (v.nota == null ? '—' : dec(v.nota)) + '</span><span class="nt-l">Nota</span></div>' +
-      '<div class="v-meta"><div class="mt">' + esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="v-meta"><div class="mt">' + esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) +
+      (v.notas ? ' <span class="mt-i">' + icon('note') + 'con nota</span>' : '') +
+      (v.maps ? ' <span class="mt-i">' + icon('pin') + 'con ubicación</span>' : '') + '</div></div>' +
       '<div class="v-gasto"><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
       (v.volveriamos ? '<span class="pill v-pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span class="v-pill" hidden></span>') + '</button>'
     ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
@@ -411,9 +420,9 @@
     $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
       row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
       row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
-      row('Nota', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b>') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
+      row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
       '</dl>' + (embed ? '<div class="dl-map"><iframe src="' + esc(embed) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') +
-      (maps ? '<p class="dl-maplink"><a class="btn" href="' + esc(maps) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a></p>' : '') +
+      (maps ? '<p class="dl-maplink"><a class="btn" href="' + esc(maps) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
       (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
       '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
       '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
@@ -549,6 +558,11 @@
     const lgt = $('#lg-theme');
     if (lgt) lgt.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
+    const res = $('#view-resumen');
+    res.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-gasto-view]');
+      if (b) { state.gastoView = b.dataset.gastoView; renderResumen(); }
+    });
     const vis = $('#view-visitas');
     vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; renderRows(); } });
     vis.addEventListener('change', (e) => { if (e.target.id === 'sort') { state.sort = e.target.value; renderRows(); } });
