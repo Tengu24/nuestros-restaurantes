@@ -1,0 +1,582 @@
+(function () {
+  'use strict';
+
+  const API_URL = "https://nuestros-restaurantes-api.sumideco-8-8e6.workers.dev/";
+  const K = { key: 'sitios_password', cache: 'sitios_cache', theme: 'sitios_theme', city: '' };
+  const TIPOS = ['Restaurante', 'Bar', 'Cafetería', 'Heladería', 'Coctelería', 'Buffet'];
+  const COCINAS = ['Española', 'Japonesa', 'Italiana', 'Hamburguesa', 'Pizza', 'India', 'Kebab', 'Mexicana', 'Otra'];
+  const VOLS = ['Sí', 'Tal vez', 'No'];
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const VIEWS = ['resumen', 'visitas', 'anadir'];
+
+  const ICONS = {
+    chart: '<path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-3"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.7-.5"/>'
+  };
+
+  const state = {
+    visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
+    editId: null, form: null, loading: false, offline: false
+  };
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+  function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+  function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function norm(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function capWords(s) { s = String(s || ''); return s.replace(/(^|\s)\S/g, (m) => m.toLocaleUpperCase('es')); }
+  const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
+  const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const eur = (n) => nf0.format(Math.round(n)) + ' €';
+  const dec = (n) => nf1.format(n);
+  function fdate(iso) { const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+  function today() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function icon(n) {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
+  }
+  function avg(arr) {
+    const a = arr.filter((x) => typeof x === 'number' && isFinite(x));
+    return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  }
+  function sum(arr) { return arr.reduce((s, x) => s + (typeof x === 'number' && isFinite(x) ? x : 0), 0); }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+  function mapsQuery(url) {
+    try {
+      const u = new URL(url); const host = u.hostname; const s = u.pathname + u.search;
+      if (/(goo\.gl|maps\.app\.goo\.gl)/.test(host)) return '';
+      const at = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+      const d3 = s.match(/!3d(-?\d+(?:\.\d+)?)/); const d4 = s.match(/!4d(-?\d+(?:\.\d+)?)/);
+      if (d3 && d4) return d3[1] + ',' + d4[1];
+      if (at) return at[1] + ',' + at[2];
+      const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('ll');
+      if (q) return q;
+      const place = s.match(/\/maps\/place\/([^/?#]+)/);
+      return place ? decodeURIComponent(place[1].replace(/\+/g, ' ')) : '';
+    } catch (e) { return String(url || ''); }
+  }
+  function mapsEmbed(url) {
+    if (!url) return '';
+    const q = mapsQuery(url);
+    if (q) return 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&t=&z=15&ie=UTF8&iwloc=&hl=es&output=embed';
+    try {
+      const u = new URL(url);
+      if (/(goo\.gl|maps\.app\.goo\.gl)/.test(u.hostname)) return '';
+      if (/(google\.|maps\.)/.test(u.hostname)) return u.href + (u.href.includes('?') ? '&' : '?') + 'output=embed';
+    } catch (e) {}
+    const plain = String(url || '');
+    return plain ? 'https://maps.google.com/maps?q=' + encodeURIComponent(plain) + '&t=&z=15&ie=UTF8&iwloc=&hl=es&output=embed' : '';
+  }
+
+  /* ---------- Datos ---------- */
+  function num(x) {
+    if (x === '' || x == null) return null;
+    const n = Number(String(x).replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+  function normalizeRow(r) {
+    const v = {
+      id: String(r.id || ''),
+      restaurante: capWords(String(r.restaurante || '').trim()),
+      fecha: String(r.fecha || '').slice(0, 10),
+      ciudad: capWords(String(r.ciudad || '').trim()),
+      tipo: String(r.tipo || '').trim(),
+      cocina: String(r.cocina || '').trim(),
+      gasto: num(r.gasto),
+      comida: num(r.comida), experiencia: num(r.experiencia), calidad: num(r.calidad),
+      volveriamos: String(r.volveriamos || '').trim(),
+      maps: String(r.maps || '').trim(),
+      notas: String(r.notas || '').trim()
+    };
+    v.nota = (v.comida && v.experiencia && v.calidad) ? Math.round((v.comida + v.experiencia + v.calidad) / 3 * 100) / 100 : null;
+    return v;
+  }
+  function saveCache() { store(K.cache, JSON.stringify(state.visits)); }
+  function readCache() { try { return JSON.parse(read(K.cache) || '[]'); } catch (e) { return []; } }
+
+  function api(action, data) {
+    data = data || {};
+    const password = read(K.key) || '';
+    const fail = (msg, code) => { const e = new Error(msg || 'server'); e.code = code || (msg && /contraseña/i.test(msg) ? 'auth' : 'server'); return Promise.reject(e); };
+    if (!password) return fail('auth', 'auth');
+    if (action === 'list') {
+      const url = new URL(API_URL);
+      url.searchParams.set('action', 'list');
+      url.searchParams.set('password', password);
+      return fetch(url.toString(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+        if (!j || !j.ok) return fail((j && j.error) || 'server');
+        return { ok: true, rows: (j.visits || []).map(normalizeRow) };
+      }).catch((e) => { if (e instanceof TypeError) throw e; return fail(e.message, e.code); });
+    }
+    const payload = { action: action, password: password };
+    if (action === 'add' || action === 'update') payload.visit = data;
+    else if (action === 'delete') payload.id = data.id;
+    else if (action === 'resolveMaps') payload.url = data.url;
+    return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+      .then((r) => r.json()).then((j) => {
+        if (!j || !j.ok) return fail((j && j.error) || 'server');
+        if (action === 'resolveMaps') return { ok: true, url: j.url || data.url };
+        if (action === 'add' || action === 'update') { const row = Object.assign({}, data, { id: j.id || data.id }); return { ok: true, row: normalizeRow(row) }; }
+        return j;
+      }).catch((e) => { if (e instanceof TypeError) throw e; return fail(e.message, e.code); });
+  }
+  function errMsg(e) {
+    if (e instanceof TypeError) return 'Sin conexión. Mostrando los últimos datos guardados.';
+    const m = e && e.message ? String(e.message) : '';
+    if (m && m !== 'server' && m !== 'config' && m !== 'auth') return m;
+    return 'No se pudo conectar. Inténtalo de nuevo.';
+  }
+
+  /* ---------- Avisos y tema ---------- */
+  let toastT;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+  }
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    store(K.theme, t);
+    const m = $('#metatheme'); if (m) m.content = t === 'dark' ? '#121212' : '#fbfaf7';
+    const b = $('#btn-theme');
+    b.firstElementChild.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
+    b.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    const li = $('#lg-theme-icon'); if (li) li.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
+  }
+  function setSync(on) {
+    $('#btn-sync').classList.toggle('spin', on);
+    $('#status').hidden = !state.offline;
+  }
+
+  /* ---------- Carga ---------- */
+  let lastLoad = 0;
+  function load(manual) {
+    if (state.loading) return Promise.resolve();
+    state.loading = true; setSync(true);
+    return api('list').then((j) => {
+      state.visits = (j.rows || []).map(normalizeRow).filter((v) => v.restaurante);
+      state.offline = false; lastLoad = Date.now(); saveCache(); renderAll();
+      if (manual) toast('Datos actualizados');
+    }).catch((e) => {
+      if (e.code === 'auth') { logout(); showLogin('Contraseña incorrecta. Vuelve a escribirla.'); return; }
+      if (e.code === 'config') { showLogin(errMsg(e)); return; }
+      state.offline = e instanceof TypeError;
+      toast(errMsg(e));
+    }).then(() => { state.loading = false; setSync(false); });
+  }
+  function showLogin(msg) {
+    $('#login').hidden = false;
+    const er = $('#lg-err');
+    if (msg) { er.textContent = msg; er.hidden = false; } else { er.hidden = true; }
+    setTimeout(() => $('#lg-pass').focus(), 30);
+  }
+  function logout() { store(K.key, null); state.visits = []; store(K.cache, null); renderAll(); }
+
+  /* ---------- Navegación ---------- */
+  function go(view) {
+    if (state.view === 'anadir' && view !== 'anadir' && state.editId) { state.editId = null; state.form = formDefaults(); }
+    state.view = view;
+    VIEWS.forEach((v) => { $('#view-' + v).hidden = v !== view; });
+    $$('.nav a').forEach((a) => { if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (view === 'resumen') renderResumen();
+    if (view === 'visitas') renderVisitas();
+    if (view === 'anadir') renderForm();
+    window.scrollTo(0, 0);
+  }
+  function route() {
+    const h = (location.hash || '#resumen').slice(1);
+    go(VIEWS.indexOf(h) >= 0 ? h : 'resumen');
+  }
+  function renderAll() {
+    if (state.view === 'resumen') renderResumen();
+    if (state.view === 'visitas') renderVisitas();
+    renderDatalists();
+  }
+
+  /* ---------- Estadísticas ---------- */
+  function groupRestaurants(V) {
+    const m = new Map();
+    V.forEach((v) => { const k = norm(v.restaurante); if (!m.has(k)) m.set(k, []); m.get(k).push(v); });
+    return Array.from(m.values()).map((list) => {
+      list.sort((a, b) => b.fecha.localeCompare(a.fecha));
+      return {
+        name: list[0].restaurante, ciudad: list[0].ciudad, cocina: list[0].cocina, visits: list.length,
+        nota: avg(list.map((x) => x.nota)), calidad: avg(list.map((x) => x.calidad)), last: list[0]
+      };
+    });
+  }
+  function groupAvg(V, field, valueFn) {
+    const m = new Map();
+    V.forEach((v) => {
+      const k = v[field]; if (!k) return;
+      const x = valueFn(v); if (x == null) return;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(x);
+    });
+    return Array.from(m.entries()).map(([k, a]) => ({ label: k, value: avg(a), n: a.length })).sort((a, b) => b.value - a.value);
+  }
+  function hbars(items, max) {
+    const mx = max || Math.max.apply(null, items.map((i) => i.value).concat([1]));
+    return items.map((i) =>
+      '<div class="hb"><span class="hb-l" title="' + esc(i.label) + '">' + esc(i.label) + '</span><span class="hb-t"><span class="hb-f" style="width:' +
+      Math.max(2, Math.round(i.value / mx * 100)) + '%"></span></span><span class="hb-v">' + esc(i.text) + '</span></div>'
+    ).join('');
+  }
+  function columns(items, fmt) {
+    const mx = Math.max.apply(null, items.map((i) => i.value).concat([1]));
+    return '<div class="cols">' + items.map((i) => {
+      const h = i.value > 0 ? Math.max(3, Math.round(i.value / mx * 84)) : 2;
+      return '<div class="col' + (i.old ? ' m-old' : '') + '" title="' + esc(i.label + ': ' + fmt(i.value)) + '"><div class="cplot"><span class="cv">' +
+        (i.value > 0 ? esc(fmt(i.value)) : '') + '</span><span class="cbar' + (i.value > 0 ? '' : ' z') + '" style="height:' + h + 'px"></span></div><span class="cl">' + esc(i.label) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function card(title, sub, body) {
+    return '<section class="card"><h3>' + esc(title) + '</h3>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:10px"></div>') + body + '</section>';
+  }
+  function srows(items) {
+    if (!items.length) return '<p class="note">Todavía no hay datos para esto.</p>';
+    return items.map((i) => '<div class="srow"><div><b>' + esc(i.name) + '</b><small>' + esc(i.meta) + '</small></div><div class="r">' + esc(i.right) + '</div></div>').join('');
+  }
+
+  function renderResumen() {
+    const el = $('#view-resumen');
+    const V = state.visits;
+    if (!V.length) {
+      el.innerHTML = '<div class="empty"><h2>Empieza vuestro registro</h2><p>Todavía no hay visitas. Apunta la primera y aquí aparecerán las estadísticas.</p><a class="btn pri" href="#anadir" style="display:inline-flex;align-items:center;text-decoration:none">Añadir visita</a></div>';
+      return;
+    }
+    const rest = groupRestaurants(V);
+    const notaMedia = avg(V.map((v) => v.nota));
+    const gastoTotal = sum(V.map((v) => v.gasto));
+    const conGasto = V.filter((v) => v.gasto != null);
+    const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
+    const si = resp.filter((v) => v.volveriamos === 'Sí').length;
+    const kpis = [
+      ['Visitas', String(V.length)], ['Sitios distintos', String(rest.length)],
+      ['Nota media', notaMedia == null ? '—' : dec(notaMedia)], ['Gasto total', eur(gastoTotal)],
+      ['Gasto medio', conGasto.length ? eur(gastoTotal / conGasto.length) : '—'],
+      ['Volveríamos', resp.length ? Math.round(si / resp.length * 100) + ' %' : '—']
+    ];
+
+    const now = new Date(); const mesVis = []; const mesGasto = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const p = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const del = V.filter((v) => v.fecha.slice(0, 7) === p);
+      mesVis.push({ label: MESES[d.getMonth()], value: del.length, old: i >= 6 });
+      mesGasto.push({ label: MESES[d.getMonth()], value: sum(del.map((v) => v.gasto)), old: i >= 6 });
+    }
+    const mesesConGasto = mesGasto.filter((m) => m.value > 0);
+    const gastoMes = mesesConGasto.length ? sum(mesesConGasto.map((m) => m.value)) / mesesConGasto.length : null;
+
+    const years = {};
+    V.forEach((v) => { const y = v.fecha.slice(0, 4); if (y) years[y] = (years[y] || 0) + 1; });
+    const yearItems = Object.keys(years).sort().reverse().map((y) => ({ label: y, value: years[y], text: String(years[y]) }));
+
+    const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
+    const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
+    const repBody = rep.length
+      ? hbars(rep.map((r) => ({ label: r.name, value: r.visits, text: r.visits + '×' })))
+      : '<p class="note">Todavía no hay ningún sitio repetido.</p>';
+    const masVisitado = top && top.visits >= 2 ? '<p class="note">Más visitado de siempre: <b>' + esc(top.name) + '</b> (' + top.visits + ' visitas)</p>' : '';
+
+    const mejores = rest.filter((r) => r.nota != null).sort((a, b) => b.nota - a.nota).slice(0, 5);
+    const calPrecio = rest.filter((r) => r.calidad != null).sort((a, b) => b.calidad - a.calidad || (b.nota || 0) - (a.nota || 0)).slice(0, 3);
+    const evitar = rest.filter((r) => (r.nota != null && r.nota < 3) || r.last.volveriamos === 'No')
+      .sort((a, b) => (a.nota || 0) - (b.nota || 0)).slice(0, 5);
+
+    const porCocina = groupAvg(V, 'cocina', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const porTipo = groupAvg(V, 'tipo', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const porCiudad = groupAvg(V, 'ciudad', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const gastoCiudad = groupAvg(V, 'ciudad', (v) => v.gasto).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: eur(g.value) }));
+
+    const vc = { 'Sí': 0, 'Tal vez': 0, 'No': 0 };
+    resp.forEach((v) => { vc[v.volveriamos]++; });
+    const seg = (n, cls) => n ? '<span class="' + cls + '" style="flex:' + n + '"></span>' : '';
+    const volBody = resp.length
+      ? '<div class="meter" role="img" aria-label="Sí ' + vc['Sí'] + ', tal vez ' + vc['Tal vez'] + ', no ' + vc['No'] + '">' + seg(vc['Sí'], 'sw-si') + seg(vc['Tal vez'], 'sw-tal') + seg(vc['No'], 'sw-no') + '</div>' +
+        '<div class="legend"><span><i class="sw-si"></i>Sí ' + vc['Sí'] + '</span><span><i class="sw-tal"></i>Tal vez ' + vc['Tal vez'] + '</span><span><i class="sw-no"></i>No ' + vc['No'] + '</span></div>'
+      : '<p class="note">Todavía no hay respuestas.</p>';
+
+    const cards = [
+      card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
+      card('Visitas por año', null, hbars(yearItems)),
+      card('Los que más repetimos', 'Sitios con más de una visita', repBody + masVisitado),
+      card('Mejor valorados', 'Nota media por sitio', mejores.length ? hbars(mejores.map((r) => ({ label: r.name, value: r.nota, text: dec(r.nota) })), 5) : '<p class="note">Sin notas todavía.</p>'),
+      card('Nota por cocina', 'Entre paréntesis, nº de visitas', hbars(porCocina, 5)),
+      card('Nota por tipo de sitio', null, hbars(porTipo, 5)),
+      card('Nota por ciudad', null, hbars(porCiudad, 5)),
+      card('Gasto medio por ciudad', 'Por visita', conGasto.length ? hbars(gastoCiudad) : '<p class="note">Sin gastos apuntados.</p>'),
+      card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
+      card('¿Volveríamos?', resp.length + ' respuestas', volBody),
+      card('Mejor calidad/precio', null, srows(calPrecio.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: dec(r.calidad) + ' de 5' })))),
+      card('Mejor no repetir', 'Nota baja o última visita con «No»', evitar.length ? srows(evitar.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: r.nota == null ? '—' : dec(r.nota) }))) : '<p class="note">Ninguno por ahora.</p>')
+    ];
+    el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b></div>').join('') + '</div><div class="grid">' + cards.join('') + '</div>';
+  }
+
+  /* ---------- Lista de visitas ---------- */
+  function renderVisitas() {
+    const el = $('#view-visitas');
+    const V = state.visits;
+    if (!V.length) {
+      el.innerHTML = '<div class="empty"><h2>No hay visitas</h2><p>Cuando apuntéis la primera, aparecerá aquí.</p><a class="btn pri" href="#anadir" style="display:inline-flex;align-items:center;text-decoration:none">Añadir visita</a></div>';
+      return;
+    }
+    const cities = ['Todas'].concat(Array.from(new Set(V.map((v) => v.ciudad).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+    if (cities.indexOf(state.city) < 0) state.city = 'Todas';
+    el.innerHTML = '<div class="tools"><div><label class="lab" for="q">Buscar</label><input id="q" type="search" placeholder="Nombre, ciudad o cocina" value="' + esc(state.q) + '"></div>' +
+      '<div><label class="lab" for="sort">Ordenar por</label><select id="sort"><option value="fecha">Fecha</option><option value="nota">Nota</option><option value="gasto">Gasto</option></select></div>' +
+      '<div class="chips" id="chips">' + cities.map((c) => '<button type="button" aria-pressed="' + (c === state.city) + '" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' +
+      '<p class="count" id="count"></p><div id="rows"></div>';
+    $('#sort').value = state.sort;
+    renderRows();
+  }
+  function renderRows() {
+    const q = norm(state.q);
+    let list = state.visits.filter((v) => (state.city === 'Todas' || v.ciudad === state.city) &&
+      (!q || norm(v.restaurante + ' ' + v.ciudad + ' ' + v.cocina + ' ' + v.tipo).indexOf(q) >= 0));
+    const by = state.sort;
+    list = list.slice().sort((a, b) => by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gasto || 0) - (a.gasto || 0) : b.fecha.localeCompare(a.fecha));
+    $('#count').textContent = list.length + (list.length === 1 ? ' visita' : ' visitas');
+    $('#rows').innerHTML = list.length ? list.map((v) =>
+      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div><div class="nm">' + esc(v.restaurante) + '</div><div class="mt">' +
+      esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div><span class="nt">' + (v.nota == null ? '—' : dec(v.nota)) + '</span></div>' +
+      '<div><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
+      (v.volveriamos ? '<span class="pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span></span>') + '</button>'
+    ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
+  }
+
+  /* ---------- Detalle ---------- */
+  function openDetail(id) {
+    const v = state.visits.find((x) => x.id === id); if (!v) return;
+    const maps = safeUrl(v.maps);
+    const embed = maps ? mapsEmbed(maps) : '';
+    const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
+    $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
+      row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
+      row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
+      row('Nota', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b>') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
+      '</dl>' + (embed ? '<div class="dl-map"><iframe src="' + esc(embed) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') +
+      (maps ? '<p class="dl-maplink"><a class="btn" href="' + esc(maps) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a></p>' : '') +
+      (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
+      '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
+      '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
+    $('#dlg').showModal();
+  }
+
+  /* ---------- Formulario ---------- */
+  function formDefaults() {
+    return { restaurante: '', fecha: today(), ciudad: '', tipo: 'Restaurante', cocina: 'Española', gasto: '', comida: 0, experiencia: 0, calidad: 0, volveriamos: '', maps: '', notas: '' };
+  }
+  function formFrom(v) {
+    return { restaurante: v.restaurante, fecha: v.fecha, ciudad: v.ciudad, tipo: v.tipo || 'Restaurante', cocina: v.cocina || 'Otra', gasto: v.gasto == null ? '' : String(v.gasto), comida: v.comida || 0, experiencia: v.experiencia || 0, calidad: v.calidad || 0, volveriamos: v.volveriamos, maps: v.maps, notas: v.notas };
+  }
+  function opts(list, cur) {
+    const l = list.indexOf(cur) < 0 && cur ? list.concat([cur]) : list;
+    return l.map((o) => '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>').join('');
+  }
+  function renderDatalists() {
+    const names = Array.from(new Set(state.visits.map((v) => v.restaurante)));
+    const cities = Array.from(new Set(state.visits.map((v) => v.ciudad).filter(Boolean)));
+    const a = $('#dl-rest'), b = $('#dl-city');
+    if (a) a.innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
+    if (b) b.innerHTML = cities.map((n) => '<option value="' + esc(n) + '">').join('');
+  }
+  function renderForm() {
+    if (!state.form) state.form = formDefaults();
+    const f = state.form, edit = !!state.editId;
+    const rate = (k, label) => '<div class="fld"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg" role="radiogroup" aria-labelledby="l-' + k + '" data-k="' + k + '">' +
+      [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" aria-checked="' + (f[k] === n) + '" data-n="' + n + '">' + n + '</button>').join('') +
+      '</div><p class="err" id="e-' + k + '" hidden>Elige una puntuación</p></div>';
+    $('#view-anadir').innerHTML = '<div class="formwrap"><h1 class="h">' + (edit ? 'Editar visita' : 'Nueva visita') + '</h1><form id="f" novalidate>' +
+      '<div class="fgrid">' +
+      '<div class="fld full"><label class="lab" for="f-restaurante">Restaurante</label><input id="f-restaurante" name="restaurante" list="dl-rest" autocomplete="off" placeholder="Casa Lola" value="' + esc(f.restaurante) + '"><p class="err" id="e-restaurante" hidden>Escribe el nombre del restaurante</p></div>' +
+      '<div class="fld"><label class="lab" for="f-fecha">Fecha</label><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
+      '<div class="fld"><label class="lab" for="f-ciudad">Ciudad</label><input id="f-ciudad" name="ciudad" list="dl-city" autocomplete="off" placeholder="Madrid" value="' + esc(f.ciudad) + '"><p class="err" id="e-ciudad" hidden>Escribe la ciudad</p></div>' +
+      '<div class="fld"><label class="lab" for="f-tipo">Tipo</label><select id="f-tipo" name="tipo">' + opts(TIPOS, f.tipo) + '</select></div>' +
+      '<div class="fld"><label class="lab" for="f-cocina">Cocina</label><select id="f-cocina" name="cocina">' + opts(COCINAS, f.cocina) + '</select></div>' +
+      '<div class="fld full"><label class="lab" for="f-gasto">Gasto total (€)</label><input id="f-gasto" name="gasto" type="number" inputmode="decimal" step="0.01" min="0" placeholder="64" value="' + esc(f.gasto) + '"><p class="err" id="e-gasto" hidden>Escribe un importe válido</p></div>' +
+      '</div>' +
+      '<div class="rates">' + rate('comida', 'Comida') + rate('experiencia', 'Experiencia') + rate('calidad', 'Calidad/precio') + '</div>' +
+      '<div class="notebox"><span>Nota</span><b id="nota">—</b></div>' +
+      '<div class="fld"><span class="lab" id="l-vol">¿Volveríamos?</span><div class="seg" role="radiogroup" aria-labelledby="l-vol" data-k="volveriamos">' +
+      VOLS.map((o) => '<button type="button" role="radio" aria-checked="' + (f.volveriamos === o) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') +
+      '</div><p class="err" id="e-volveriamos" hidden>Elige una opción</p></div>' +
+      '<div class="fld"><label class="lab" for="f-maps">Enlace de Google Maps (opcional)</label><input id="f-maps" name="maps" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="' + esc(f.maps) + '"><p class="err" id="e-maps" hidden>El enlace debe empezar por http:// o https://</p></div>' +
+      '<div class="fld"><label class="lab" for="f-notas">Notas o plato estrella</label><textarea id="f-notas" name="notas" placeholder="El arroz meloso, repetiríamos">' + esc(f.notas) + '</textarea></div>' +
+      '<div class="btns"><button class="btn pri" id="f-go" type="submit">' + (edit ? 'Guardar cambios' : 'Guardar visita') + '</button>' + (edit ? '<button class="btn" type="button" id="f-cancel">Cancelar</button>' : '') + '</div>' +
+      '</form></div><datalist id="dl-rest"></datalist><datalist id="dl-city"></datalist>';
+    renderDatalists(); updateNota();
+  }
+  function updateNota() {
+    const f = state.form, el = $('#nota'); if (!el) return;
+    el.textContent = (f.comida && f.experiencia && f.calidad) ? dec((f.comida + f.experiencia + f.calidad) / 3) : '—';
+  }
+  function fieldErr(k, on) { const e = $('#e-' + k); if (e) e.hidden = !on; }
+
+  async function submitForm() {
+    const f = state.form;
+    const bad = [];
+    const chk = (k, ok) => { fieldErr(k, !ok); if (!ok) bad.push(k); };
+    chk('restaurante', f.restaurante.trim().length > 0);
+    chk('fecha', /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
+    chk('ciudad', f.ciudad.trim().length > 0);
+    chk('gasto', f.gasto === '' || (num(f.gasto) != null && num(f.gasto) >= 0));
+    ['comida', 'experiencia', 'calidad'].forEach((k) => chk(k, f[k] >= 1 && f[k] <= 5));
+    chk('volveriamos', VOLS.indexOf(f.volveriamos) >= 0);
+    chk('maps', !f.maps.trim() || !!safeUrl(f.maps.trim()));
+    if (bad.length) {
+      const t = $('#f-' + bad[0]) || $('.seg[data-k="' + bad[0] + '"] button');
+      if (t) t.focus();
+      return;
+    }
+    const rec = {
+      id: state.editId || undefined, restaurante: f.restaurante.trim(), fecha: f.fecha, ciudad: f.ciudad.trim(),
+      tipo: f.tipo, cocina: f.cocina, gasto: f.gasto === '' ? null : num(f.gasto),
+      comida: f.comida, experiencia: f.experiencia, calidad: f.calidad, volveriamos: f.volveriamos,
+      maps: f.maps.trim(), notas: f.notas.trim()
+    };
+    const btn = $('#f-go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Guardando…';
+    if (rec.maps) { try { const r = await api('resolveMaps', { url: rec.maps }); if (r && r.url) rec.maps = r.url; } catch (e) {} }
+    api(state.editId ? 'update' : 'add', rec).then((j) => {
+      const saved = normalizeRow(j.row || rec);
+      if (state.editId) state.visits = state.visits.map((v) => v.id === saved.id ? saved : v);
+      else state.visits.push(saved);
+      saveCache();
+      const was = state.editId;
+      state.editId = null; state.form = formDefaults();
+      toast(was ? 'Cambios guardados' : 'Visita guardada');
+      if (location.hash === '#visitas') go('visitas'); else location.hash = '#visitas';
+    }).catch((e) => {
+      if (e.code === 'auth') { logout(); showLogin('Contraseña incorrecta. Vuelve a escribirla.'); return; }
+      toast(errMsg(e));
+      btn.disabled = false; btn.textContent = label;
+    });
+  }
+
+  /* ---------- Eventos ---------- */
+  function bind() {
+    window.addEventListener('hashchange', route);
+    $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+    $('#btn-sync').addEventListener('click', () => load(true));
+    $('#btn-logout').addEventListener('click', () => { logout(); showLogin(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && read(K.key) && Date.now() - lastLoad > 60000) load(); });
+
+    $('#lg-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const p = $('#lg-pass').value; const er = $('#lg-err');
+      if (!p) { er.textContent = 'Escribe la contraseña'; er.hidden = false; return; }
+      const btn = $('#lg-go'); btn.disabled = true; er.hidden = true;
+      store(K.key, p);
+      api('list').then((j) => {
+        state.visits = (j.rows || []).map(normalizeRow).filter((v) => v.restaurante);
+        saveCache(); lastLoad = Date.now(); state.offline = false;
+        $('#login').hidden = true; $('#lg-pass').value = ''; route(); renderAll();
+      }).catch((err) => {
+        store(K.key, null);
+        er.textContent = err.code === 'auth' ? 'Contraseña incorrecta' : errMsg(err); er.hidden = false;
+      }).then(() => { btn.disabled = false; });
+    });
+
+    const eye = $('#lg-eye');
+    if (eye) eye.addEventListener('click', () => {
+      const i = $('#lg-pass'); const show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      eye.innerHTML = icon(show ? 'eyeOff' : 'eye');
+      eye.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      eye.setAttribute('aria-pressed', String(show));
+    });
+    const lgt = $('#lg-theme');
+    if (lgt) lgt.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+    const vis = $('#view-visitas');
+    vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; renderRows(); } });
+    vis.addEventListener('change', (e) => { if (e.target.id === 'sort') { state.sort = e.target.value; renderRows(); } });
+    vis.addEventListener('click', (e) => {
+      const c = e.target.closest('[data-c]');
+      if (c) { state.city = c.dataset.c; $$('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === c))); renderRows(); return; }
+      const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id);
+    });
+
+    const dlg = $('#dlg');
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) { dlg.close(); return; }
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      const a = b.dataset.a;
+      if (a === 'close') dlg.close();
+      if (a === 'edit') {
+        const v = state.visits.find((x) => x.id === b.dataset.id); if (!v) return;
+        dlg.close(); state.editId = v.id; state.form = formFrom(v);
+        if (location.hash === '#anadir') go('anadir'); else location.hash = '#anadir';
+      }
+      if (a === 'del') {
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmar borrado'; return; }
+        b.disabled = true;
+        api('delete', { id: b.dataset.id }).then(() => {
+          state.visits = state.visits.filter((v) => v.id !== b.dataset.id); saveCache(); dlg.close(); renderAll(); toast('Visita borrada');
+        }).catch((err) => { b.disabled = false; toast(errMsg(err)); });
+      }
+    });
+
+    const form = $('#view-anadir');
+    form.addEventListener('input', (e) => {
+      const t = e.target; if (!t.name || !state.form) return;
+      state.form[t.name] = t.value; fieldErr(t.name, false);
+    });
+    form.addEventListener('change', (e) => {
+      if (e.target.name !== 'restaurante' || state.editId) return;
+      const k = norm(e.target.value); if (!k) return;
+      const m = state.visits.filter((v) => norm(v.restaurante) === k).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+      if (!m) return;
+      state.form.restaurante = m.restaurante; Object.assign(state.form, { ciudad: m.ciudad, tipo: m.tipo || state.form.tipo, cocina: m.cocina || state.form.cocina, maps: m.maps });
+      e.target.value = m.restaurante;
+      ['ciudad', 'tipo', 'cocina', 'maps'].forEach((n) => { const i = $('#f-' + n); if (i && state.form[n]) i.value = state.form[n]; });
+      ['restaurante', 'ciudad', 'maps'].forEach((n) => fieldErr(n, false));
+    });
+    form.addEventListener('click', (e) => {
+      const b = e.target.closest('.seg button');
+      if (b) {
+        const g = b.parentElement, k = g.dataset.k;
+        state.form[k] = b.dataset.n ? parseInt(b.dataset.n, 10) : b.dataset.v;
+        $$('button', g).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        fieldErr(k, false); updateNota(); return;
+      }
+      if (e.target.id === 'f-cancel') { state.editId = null; state.form = formDefaults(); location.hash = '#visitas'; }
+    });
+    form.addEventListener('submit', (e) => { e.preventDefault(); submitForm(); });
+  }
+
+  /* ---------- Arranque ---------- */
+  function boot() {
+    $$('[data-i]').forEach((el) => { el.innerHTML = icon(el.dataset.i); });
+    setTheme(document.documentElement.dataset.theme || 'light');
+    state.form = formDefaults();
+    bind();
+    state.visits = readCache().map(normalizeRow).filter((v) => v.restaurante);
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    route();
+    if (!read(K.key)) showLogin(); else load();
+  }
+  boot();
+})();

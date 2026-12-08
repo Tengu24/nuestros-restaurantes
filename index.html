@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuestros restaurantes</title>
+<meta name="theme-color" content="#fbfaf7" id="metatheme">
+<meta name="description" content="Nuestro registro de restaurantes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nuestros restaurantes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+<script>
+try {
+  var t = localStorage.getItem('sitios_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#resumen">Nuestros restaurantes</a>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#resumen" data-view="resumen"><span data-i="chart"></span><span>Resumen</span></a>
+      <a href="#visitas" data-view="visitas"><span data-i="list"></span><span>Visitas</span></a>
+      <a href="#anadir" data-view="anadir"><span data-i="plus"></span><span>Añadir</span></a>
+    </nav>
+    <div class="actions">
+      <span class="chip" id="status" hidden>Sin conexión</span>
+      <button class="ib" id="btn-sync" type="button" aria-label="Actualizar datos"><span data-i="refresh"></span></button>
+      <button class="ib" id="btn-theme" type="button" aria-label="Cambiar entre modo claro y oscuro"><span></span></button>
+      <button class="ib" id="btn-logout" type="button" aria-label="Cerrar sesión"><span data-i="logout"></span></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section id="view-resumen" aria-label="Resumen"></section>
+  <section id="view-visitas" aria-label="Visitas" hidden></section>
+  <section id="view-anadir" aria-label="Añadir visita" hidden></section>
+</main>
+
+<dialog id="dlg" aria-label="Detalle de la visita"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="login" id="login" hidden>
+  <div class="login-screen">
+    <div class="login-card">
+      <button type="button" class="login-theme" id="lg-theme" aria-label="Cambiar tema"><span id="lg-theme-icon"></span></button>
+      <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3v7M4 3v5a3 3 0 0 0 6 0V3M7 11v10M16 3v18M16 3c3 2 4 5 4 8h-4"/></svg></div>
+      <p class="eyebrow">Nuestro diario gastronómico</p>
+      <h1>Nuestros restaurantes</h1>
+      <p class="login-copy">Todos los restaurantes que descubrimos juntas.</p>
+      <form id="lg-form" novalidate>
+        <label for="lg-pass">Contraseña compartida</label>
+        <div class="password-wrap">
+          <input id="lg-pass" type="password" placeholder="Introduce la contraseña" autocomplete="current-password" required>
+          <button type="button" class="eye-button" id="lg-eye" aria-label="Mostrar contraseña" aria-pressed="false"><span data-i="eye"></span></button>
+        </div>
+        <p class="err" id="lg-err" hidden></p>
+        <button class="btn pri" id="lg-go" type="submit">Entrar</button>
+      </form>
+      <p class="tiny-note">Un espacio privado para las dos</p>
+    </div>
+    <p class="login-footer">Hecho para guardar buenos recuerdos.</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
