@@ -54,11 +54,11 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 
 /* Tarjetas y rejilla */
 .kpis { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin-bottom: 14px; }
-@media (min-width: 820px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 600px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 820px) { .kpis { grid-template-columns: repeat(6, 1fr); } }
 .kpi { background: var(--surface2); border-radius: 12px; padding: 12px 14px; }
 .kpi small { display: block; font-size: 12px; color: var(--mut); }
-.kpi b { display: block; font-size: 22px; font-weight: 500; }
-.kpi-sub { display: block; font-size: 11px; color: var(--mut); margin-top: 2px; }
+.kpi b { font-size: 22px; font-weight: 500; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; }
 .card { background: var(--surface); border: 0.5px solid var(--line); border-radius: 14px; padding: 16px 18px; }
 .card h3 { font-size: 15px; font-weight: 500; }
@@ -121,7 +121,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 .count { font-size: 13px; color: var(--mut); margin: 6px 0; }
 
 /* Formularios */
-.formwrap { max-width: 720px; margin: 0 auto; }
+.formwrap { max-width: 720px; }
 .fgrid { display: grid; gap: 4px 14px; grid-template-columns: 1fr; }
 @media (min-width: 600px) { .fgrid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
 .fld { margin-bottom: 12px; }
@@ -135,7 +135,8 @@ input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 0.5px solid var(--line2); background: none; color: var(--mut); font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
 .seg button[aria-checked="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.rates { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.rates { display: grid; gap: 4px 14px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .rates { grid-template-columns: repeat(3, 1fr); } }
 .notebox { display: flex; justify-content: space-between; align-items: center; background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin: 4px 0 14px; }
 .notebox b { font-size: 22px; font-weight: 500; }
 .err { color: var(--danger); font-size: 13px; margin-top: 4px; }
@@ -189,29 +190,3 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dl-map iframe { width: 100%; height: 200px; border: 0; border-radius: 10px; display: block; background: var(--surface2); }
 .dl-maplink { margin: 0 0 14px; }
 .dl-maplink .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-
-/* Resumen */
-.fav { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--line); }
-.fav:last-child { border-bottom: 0; }
-.fav-n { color: var(--mut); font-size: 13px; }
-.fav-main b { font-weight: 500; }
-.fav-main small, .fav-score small { display: block; color: var(--mut); font-size: 12px; }
-.fav-score { text-align: right; }
-.fav-score b { font-size: 18px; font-weight: 500; }
-.vols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.vol { background: var(--surface2); border-radius: 10px; padding: 10px 8px; text-align: center; }
-.vol span { display: block; font-size: 12px; color: var(--mut); }
-.vol b { font-size: 20px; font-weight: 500; }
-.tables { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 900px) { .tables { grid-template-columns: 1fr 1fr; } }
-.tablebox h4 { font-size: 13px; font-weight: 500; margin: 0 0 8px; color: var(--mut); }
-.mini-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
-.mini-table th, .mini-table td { padding: 6px 4px; border-bottom: 0.5px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.mini-table th { color: var(--mut); font-weight: 500; }
-.mini-table .num, .mini-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mini-table td.dim { color: var(--mut); }
-.mini-table tr:last-child td { border-bottom: 0; }
-.t-city th:first-child, .t-city td:first-child { width: 36%; }
-.t-cocina th:first-child, .t-cocina td:first-child { width: 42%; }
-.metric { margin: 0 0 14px; }
-.card.wide { grid-column: 1 / -1; }

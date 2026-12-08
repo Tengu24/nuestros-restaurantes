@@ -2,7 +2,6 @@
   'use strict';
 
   const API_URL = "https://nuestros-restaurantes-api.sumideco-8-8e6.workers.dev/";
-  const PERSONAS = 2;
   const K = { key: 'sitios_password', cache: 'sitios_cache', theme: 'sitios_theme', city: '' };
   const TIPOS = ['Restaurante', 'Bar', 'Cafetería', 'Heladería', 'Coctelería', 'Buffet'];
   const COCINAS = ['Española', 'Japonesa', 'Italiana', 'Hamburguesa', 'Pizza', 'India', 'Kebab', 'Mexicana', 'Otra'];
@@ -24,7 +23,7 @@
   };
 
   const state = {
-    visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha', mesMetric: 'visitas',
+    visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
     editId: null, form: null, loading: false, offline: false
   };
 
@@ -248,8 +247,8 @@
         (i.value > 0 ? esc(fmt(i.value)) : '') + '</span><span class="cbar' + (i.value > 0 ? '' : ' z') + '" style="height:' + h + 'px"></span></div><span class="cl">' + esc(i.label) + '</span></div>';
     }).join('') + '</div>';
   }
-  function card(title, sub, body, cls) {
-    return '<section class="card' + (cls ? ' ' + cls : '') + '"><h3>' + esc(title) + '</h3>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:10px"></div>') + body + '</section>';
+  function card(title, sub, body) {
+    return '<section class="card"><h3>' + esc(title) + '</h3>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:10px"></div>') + body + '</section>';
   }
   function srows(items) {
     if (!items.length) return '<p class="note">Todavía no hay datos para esto.</p>';
@@ -265,98 +264,72 @@
     }
     const rest = groupRestaurants(V);
     const notaMedia = avg(V.map((v) => v.nota));
+    const gastoTotal = sum(V.map((v) => v.gasto));
     const conGasto = V.filter((v) => v.gasto != null);
-    const gastoTotal = sum(conGasto.map((v) => v.gasto));
-    const gastoVisita = conGasto.length ? gastoTotal / conGasto.length : null;
-    const perPersona = gastoVisita == null ? null : gastoVisita / PERSONAS;
-    const sitiosTxt = rest.length === 1 ? 'en 1 sitio distinto' : 'en ' + rest.length + ' sitios distintos';
+    const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
+    const si = resp.filter((v) => v.volveriamos === 'Sí').length;
     const kpis = [
-      { l: 'Visitas', v: String(V.length), s: sitiosTxt },
-      { l: 'Nota media', v: notaMedia == null ? '—' : dec(notaMedia), s: 'de 5' },
-      { l: 'Gasto total', v: conGasto.length ? eur(gastoTotal) : '—', s: PERSONAS === 2 ? 'entre los dos' : 'entre ' + PERSONAS + ' personas' },
-      { l: 'Gasto por visita', v: gastoVisita == null ? '—' : eur(gastoVisita), s: gastoVisita == null ? 'sin gastos apuntados' : eur(perPersona) + ' por persona' }
+      ['Visitas', String(V.length)], ['Sitios distintos', String(rest.length)],
+      ['Nota media', notaMedia == null ? '—' : dec(notaMedia)], ['Gasto total', eur(gastoTotal)],
+      ['Gasto medio', conGasto.length ? eur(gastoTotal / conGasto.length) : '—'],
+      ['Volveríamos', resp.length ? Math.round(si / resp.length * 100) + ' %' : '—']
     ];
 
-    const metric = state.mesMetric === 'gasto' ? 'gasto' : 'visitas';
-    const now = new Date(); const meses = [];
-    for (let i = 5; i >= 0; i--) {
+    const now = new Date(); const mesVis = []; const mesGasto = [];
+    for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const p = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       const del = V.filter((v) => v.fecha.slice(0, 7) === p);
-      meses.push({ label: MESES[d.getMonth()], visitas: del.length, gasto: sum(del.map((v) => v.gasto)) });
+      mesVis.push({ label: MESES[d.getMonth()], value: del.length, old: i >= 6 });
+      mesGasto.push({ label: MESES[d.getMonth()], value: sum(del.map((v) => v.gasto)), old: i >= 6 });
     }
-    const mesItems = meses.map((m) => ({ label: m.label, value: metric === 'gasto' ? m.gasto : m.visitas }));
-    const mesFmt = metric === 'gasto' ? (n) => eur(n) : (n) => String(n);
-    const metricToggle = '<div class="seg metric" role="radiogroup" aria-label="Mostrar por visitas o gasto">' +
-      '<button type="button" role="radio" aria-checked="' + (metric === 'visitas') + '" data-mm="visitas">Visitas</button>' +
-      '<button type="button" role="radio" aria-checked="' + (metric === 'gasto') + '" data-mm="gasto">Gasto</button></div>';
-    const cardMes = card('¿Cuándo salimos?', 'Últimos 6 meses', metricToggle + columns(mesItems, mesFmt), 'wide');
-
-    const mejores = rest.filter((r) => r.nota != null).sort((a, b) => b.nota - a.nota).slice(0, 5);
-    const favRows = mejores.map((r, i) =>
-      '<div class="fav"><span class="fav-n">' + (i + 1) + '</span><div class="fav-main"><b>' + esc(r.name) + '</b><small>' + esc([r.ciudad, r.cocina].filter(Boolean).join(' · ')) + '</small></div>' +
-      '<div class="fav-score"><b>' + dec(r.nota) + '</b><small>' + r.visits + (r.visits === 1 ? ' visita' : ' visitas') + '</small></div></div>'
-    ).join('');
-    const cardFav = mejores.length ? card('Nuestros favoritos', 'Por nota media', favRows) : '';
-
-    const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
-    const repBody = rep.length
-      ? rep.map((r, i) => '<div class="srow"><div><b>' + esc(r.name) + '</b>' + (i === 0 ? '<small>El más visitado</small>' : '') + '</div><div class="r">' + r.visits + ' veces</div></div>').join('')
-      : '<p class="note">Todavía no hay ningún sitio repetido.</p>';
-    const cardRep = card('Los que repetimos', 'Con dos o más visitas', repBody);
-
-    const statRows = (field, conGastoMedia) => {
-      const m = new Map();
-      V.forEach((v) => {
-        const k = String(v[field] || '').trim(); if (!k) return;
-        if (!m.has(k)) m.set(k, []);
-        m.get(k).push(v);
-      });
-      return Array.from(m.entries()).map(([label, list]) => ({
-        label, visitas: list.length, nota: avg(list.map((x) => x.nota)),
-        gasto: conGastoMedia ? avg(list.map((x) => x.gasto)) : null
-      })).sort((a, b) => b.visitas - a.visitas || (b.nota || 0) - (a.nota || 0));
-    };
-    const cityRows = statRows('ciudad', true);
-    const cocinaRows = statRows('cocina', false);
-    const notaCell = (r) => {
-      if (r.nota == null) return '—';
-      return dec(r.nota) + (r.visitas === 1 ? '*' : '');
-    };
-    const cityTable = '<table class="mini-table t-city"><thead><tr><th>Ciudad</th><th class="num">Visitas</th><th class="num">Nota media</th><th class="num">Gasto por visita</th></tr></thead><tbody>' +
-      cityRows.map((r) => '<tr><td>' + esc(r.label) + '</td><td class="num">' + r.visitas + '</td><td class="num' + (r.visitas === 1 && r.nota != null ? ' dim' : '') + '">' + notaCell(r) + '</td><td class="num">' + (r.gasto == null ? '—' : eur(r.gasto)) + '</td></tr>').join('') +
-      '</tbody></table>';
-    const cocinaTable = '<table class="mini-table t-cocina"><thead><tr><th>Cocina</th><th class="num">Visitas</th><th class="num">Nota media</th></tr></thead><tbody>' +
-      cocinaRows.map((r) => '<tr><td>' + esc(r.label) + '</td><td class="num">' + r.visitas + '</td><td class="num' + (r.visitas === 1 && r.nota != null ? ' dim' : '') + '">' + notaCell(r) + '</td></tr>').join('') +
-      '</tbody></table>';
-    const anySingle = cityRows.concat(cocinaRows).some((r) => r.visitas === 1);
-    const cardTablas = card('¿Dónde y qué nos gusta?', null,
-      '<div class="tables"><div class="tablebox"><h4>Por ciudad</h4>' + cityTable + '</div><div class="tablebox"><h4>Por cocina</h4>' + cocinaTable + '</div></div>' +
-      (anySingle ? '<p class="note">* Con una sola visita la nota es orientativa.</p>' : ''), 'wide');
-
-    const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
-    const vc = { 'Sí': 0, 'Tal vez': 0, 'No': 0 };
-    resp.forEach((v) => { vc[v.volveriamos]++; });
-    const pctSi = resp.length ? Math.round(vc['Sí'] / resp.length * 100) : 0;
-    const volBody = resp.length
-      ? '<div class="vols"><div class="vol"><span>Sí</span><b>' + vc['Sí'] + '</b></div><div class="vol"><span>Tal vez</span><b>' + vc['Tal vez'] + '</b></div><div class="vol"><span>No</span><b>' + vc['No'] + '</b></div></div><p class="note">' + pctSi + ' % dirían que sí</p>'
-      : '';
-    const cardVol = resp.length ? card('¿Volveríamos?', resp.length + ' respuestas', volBody) : '';
-
-    const calPrecio = rest.filter((r) => r.calidad != null).sort((a, b) => b.calidad - a.calidad || (b.nota || 0) - (a.nota || 0)).slice(0, 3);
-    const cardCal = calPrecio.length ? card('Calidad/precio', 'Mejor media de calidad', srows(calPrecio.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: dec(r.calidad) + ' de 5' })))) : '';
-    const evitar = rest.filter((r) => (r.nota != null && r.nota < 3) || r.last.volveriamos === 'No')
-      .sort((a, b) => (a.nota == null ? 5 : a.nota) - (b.nota == null ? 5 : b.nota));
-    const cardEvitar = evitar.length ? card('Los que no repetiríamos', 'Nota baja o última visita con «No»', srows(evitar.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: r.nota != null && r.nota < 3 ? dec(r.nota) : 'No volveríamos' })))) : '';
+    const mesesConGasto = mesGasto.filter((m) => m.value > 0);
+    const gastoMes = mesesConGasto.length ? sum(mesesConGasto.map((m) => m.value)) / mesesConGasto.length : null;
 
     const years = {};
     V.forEach((v) => { const y = v.fecha.slice(0, 4); if (y) years[y] = (years[y] || 0) + 1; });
-    const yearKeys = Object.keys(years).sort();
-    const yearNote = yearKeys.length > 1 ? '<p class="note">Años con visitas: ' + yearKeys.join(', ') + '</p>' : '';
-    const cards = [cardMes, cardFav, cardRep, cardTablas, cardVol, cardCal, cardEvitar].filter(Boolean);
+    const yearItems = Object.keys(years).sort().reverse().map((y) => ({ label: y, value: years[y], text: String(years[y]) }));
 
-    el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k.l) + '</small><b>' + esc(k.v) + '</b><span class="kpi-sub">' + esc(k.s) + '</span></div>').join('') + '</div>' + yearNote + '<div class="grid">' + cards.join('') + '</div>';
-    el.querySelectorAll('[data-mm]').forEach((b) => b.addEventListener('click', () => { state.mesMetric = b.dataset.mm; renderResumen(); }));
+    const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
+    const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
+    const repBody = rep.length
+      ? hbars(rep.map((r) => ({ label: r.name, value: r.visits, text: r.visits + '×' })))
+      : '<p class="note">Todavía no hay ningún sitio repetido.</p>';
+    const masVisitado = top && top.visits >= 2 ? '<p class="note">Más visitado de siempre: <b>' + esc(top.name) + '</b> (' + top.visits + ' visitas)</p>' : '';
+
+    const mejores = rest.filter((r) => r.nota != null).sort((a, b) => b.nota - a.nota).slice(0, 5);
+    const calPrecio = rest.filter((r) => r.calidad != null).sort((a, b) => b.calidad - a.calidad || (b.nota || 0) - (a.nota || 0)).slice(0, 3);
+    const evitar = rest.filter((r) => (r.nota != null && r.nota < 3) || r.last.volveriamos === 'No')
+      .sort((a, b) => (a.nota || 0) - (b.nota || 0)).slice(0, 5);
+
+    const porCocina = groupAvg(V, 'cocina', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const porTipo = groupAvg(V, 'tipo', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const porCiudad = groupAvg(V, 'ciudad', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
+    const gastoCiudad = groupAvg(V, 'ciudad', (v) => v.gasto).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: eur(g.value) }));
+
+    const vc = { 'Sí': 0, 'Tal vez': 0, 'No': 0 };
+    resp.forEach((v) => { vc[v.volveriamos]++; });
+    const seg = (n, cls) => n ? '<span class="' + cls + '" style="flex:' + n + '"></span>' : '';
+    const volBody = resp.length
+      ? '<div class="meter" role="img" aria-label="Sí ' + vc['Sí'] + ', tal vez ' + vc['Tal vez'] + ', no ' + vc['No'] + '">' + seg(vc['Sí'], 'sw-si') + seg(vc['Tal vez'], 'sw-tal') + seg(vc['No'], 'sw-no') + '</div>' +
+        '<div class="legend"><span><i class="sw-si"></i>Sí ' + vc['Sí'] + '</span><span><i class="sw-tal"></i>Tal vez ' + vc['Tal vez'] + '</span><span><i class="sw-no"></i>No ' + vc['No'] + '</span></div>'
+      : '<p class="note">Todavía no hay respuestas.</p>';
+
+    const cards = [
+      card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
+      card('Visitas por año', null, hbars(yearItems)),
+      card('Los que más repetimos', 'Sitios con más de una visita', repBody + masVisitado),
+      card('Mejor valorados', 'Nota media por sitio', mejores.length ? hbars(mejores.map((r) => ({ label: r.name, value: r.nota, text: dec(r.nota) })), 5) : '<p class="note">Sin notas todavía.</p>'),
+      card('Nota por cocina', 'Entre paréntesis, nº de visitas', hbars(porCocina, 5)),
+      card('Nota por tipo de sitio', null, hbars(porTipo, 5)),
+      card('Nota por ciudad', null, hbars(porCiudad, 5)),
+      card('Gasto medio por ciudad', 'Por visita', conGasto.length ? hbars(gastoCiudad) : '<p class="note">Sin gastos apuntados.</p>'),
+      card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
+      card('¿Volveríamos?', resp.length + ' respuestas', volBody),
+      card('Mejor calidad/precio', null, srows(calPrecio.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: dec(r.calidad) + ' de 5' })))),
+      card('Mejor no repetir', 'Nota baja o última visita con «No»', evitar.length ? srows(evitar.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: r.nota == null ? '—' : dec(r.nota) }))) : '<p class="note">Ninguno por ahora.</p>')
+    ];
+    el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b></div>').join('') + '</div><div class="grid">' + cards.join('') + '</div>';
   }
 
   /* ---------- Lista de visitas ---------- */
