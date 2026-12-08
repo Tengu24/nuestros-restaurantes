@@ -121,7 +121,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 .count { font-size: 13px; color: var(--mut); margin: 6px 0; }
 
 /* Formularios */
-.formwrap { max-width: 720px; }
+.formwrap { max-width: 680px; margin: 0 auto; }
 .fgrid { display: grid; gap: 4px 14px; grid-template-columns: 1fr; }
 @media (min-width: 600px) { .fgrid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
 .fld { margin-bottom: 12px; }
@@ -135,8 +135,7 @@ input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 0.5px solid var(--line2); background: none; color: var(--mut); font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
 .seg button[aria-checked="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.rates { display: grid; gap: 4px 14px; grid-template-columns: 1fr; }
-@media (min-width: 820px) { .rates { grid-template-columns: repeat(3, 1fr); } }
+.rates { display: grid; gap: 10px 14px; grid-template-columns: 1fr; }
 .notebox { display: flex; justify-content: space-between; align-items: center; background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin: 4px 0 14px; }
 .notebox b { font-size: 22px; font-weight: 500; }
 .err { color: var(--danger); font-size: 13px; margin-top: 4px; }
