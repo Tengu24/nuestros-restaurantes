@@ -6,6 +6,8 @@
   const TIPOS = ['Restaurante', 'Bar', 'Cafetería', 'Heladería', 'Coctelería', 'Buffet'];
   const COCINAS = ['Española', 'Japonesa', 'Italiana', 'Hamburguesa', 'Pizza', 'India', 'Kebab', 'Mexicana', 'Otra'];
   const VOLS = ['Sí', 'Tal vez', 'No'];
+  const MOMENTOS = ['Desayuno', 'Comida', 'Merienda', 'Cena'];
+  const SERVICIOS = ['En el local', 'A domicilio'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const VIEWS = ['resumen', 'visitas', 'anadir'];
 
@@ -96,6 +98,8 @@
       id: String(r.id || ''),
       restaurante: capWords(String(r.restaurante || '').trim()),
       fecha: String(r.fecha || '').slice(0, 10),
+      momento: capWords(String(r.momento || '').trim()),
+      servicio: (SERVICIOS.find((o) => norm(o) === norm(r.servicio)) || ''),
       ciudad: capWords(String(r.ciudad || '').trim()),
       tipo: String(r.tipo || '').trim(),
       cocina: String(r.cocina || '').trim(),
@@ -270,7 +274,7 @@
     const notaMedia = avg(V.map((v) => v.nota));
     const gastoTotal = sum(V.map((v) => v.gasto));
     const conGasto = V.filter((v) => v.gasto != null);
-    const gastoPersona = conGasto.length ? (gastoTotal / conGasto.length) / 2 : null;
+    const gastoPersona = conGasto.length ? gastoTotal / 2 : null;
     const gastoComida = conGasto.length ? gastoTotal / conGasto.length : null;
     const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
     const si = resp.filter((v) => v.volveriamos === 'Sí').length;
@@ -278,7 +282,7 @@
       ['Visitas', String(V.length)], ['Sitios distintos', String(rest.length)],
       ['Nota media', notaMedia == null ? '—' : dec(notaMedia)], ['Gasto total', eur(gastoTotal)],
       ['Gasto por persona', gastoPersona == null ? '—' : eur(gastoPersona)],
-      ['Gasto medio por comida', gastoComida == null ? '—' : eur(gastoComida)]
+      ['Gasto medio x comida', gastoComida == null ? '—' : eur(gastoComida)]
     ];
 
     const now = new Date(); const mesVis = []; const mesGasto = [];
@@ -306,9 +310,9 @@
     const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
     const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
     const repBody = rep.length
-      ? hbars(rep.map((r) => ({ label: r.name, value: r.visits, text: r.visits + '×' })))
+      ? srows(rep.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina, r.last ? fdate(r.last.fecha) : ''].filter(Boolean).join(' · '), right: r.visits + (r.visits === 1 ? ' visita' : ' visitas') })))
       : '<p class="note">Todavía no hay ningún sitio repetido.</p>';
-    const masVisitado = top && top.visits >= 2 ? '<p class="note">Más visitado de siempre: <b>' + esc(top.name) + '</b> (' + top.visits + ' visitas)</p>' : '';
+    const masVisitado = top && top.visits >= 2 ? '<p class="note">Más visitado de todos los tiempos: <b>' + esc(top.name) + '</b> (' + top.visits + ' visitas)</p>' : '';
 
     const mejores = rest.filter((r) => r.nota != null).sort((a, b) => b.nota - a.nota).slice(0, 5);
     const calPrecio = rest.filter((r) => r.calidad != null).sort((a, b) => b.calidad - a.calidad || (b.nota || 0) - (a.nota || 0)).slice(0, 3);
@@ -382,9 +386,9 @@
     list = list.slice().sort((a, b) => by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gasto || 0) - (a.gasto || 0) : b.fecha.localeCompare(a.fecha));
     $('#count').textContent = list.length + (list.length === 1 ? ' visita' : ' visitas');
     $('#rows').innerHTML = list.length ? list.map((v) =>
-      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div class="v-main"><div class="nm">' + esc(v.restaurante) + '</div><div class="mt">' +
-      esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div class="v-main"><div class="nm">' + esc(v.restaurante) + '</div></div>' +
       '<div class="v-score"><span class="nt"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>' + (v.nota == null ? '—' : dec(v.nota)) + '</span><span class="nt-l">Nota</span></div>' +
+      '<div class="v-meta"><div class="mt">' + esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="v-gasto"><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
       (v.volveriamos ? '<span class="pill v-pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span class="v-pill" hidden></span>') + '</button>'
     ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
@@ -397,7 +401,7 @@
     const embed = maps ? mapsEmbed(maps) : '';
     const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
     $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
-      row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
+      row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
       row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
       row('Nota', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b>') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
       '</dl>' + (embed ? '<div class="dl-map"><iframe src="' + esc(embed) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') +
@@ -410,10 +414,10 @@
 
   /* ---------- Formulario ---------- */
   function formDefaults() {
-    return { restaurante: '', fecha: today(), ciudad: '', tipo: 'Restaurante', cocina: 'Española', gasto: '', comida: 0, experiencia: 0, calidad: 0, volveriamos: '', maps: '', notas: '' };
+    return { restaurante: '', fecha: today(), momento: '', servicio: '', ciudad: '', tipo: 'Restaurante', cocina: 'Española', gasto: '', comida: 0, experiencia: 0, calidad: 0, volveriamos: '', maps: '', notas: '' };
   }
   function formFrom(v) {
-    return { restaurante: v.restaurante, fecha: v.fecha, ciudad: v.ciudad, tipo: v.tipo || 'Restaurante', cocina: v.cocina || 'Otra', gasto: v.gasto == null ? '' : String(v.gasto), comida: v.comida || 0, experiencia: v.experiencia || 0, calidad: v.calidad || 0, volveriamos: v.volveriamos, maps: v.maps, notas: v.notas };
+    return { restaurante: v.restaurante, fecha: v.fecha, momento: v.momento || '', servicio: v.servicio || '', ciudad: v.ciudad, tipo: v.tipo || 'Restaurante', cocina: v.cocina || 'Otra', gasto: v.gasto == null ? '' : String(v.gasto), comida: v.comida || 0, experiencia: v.experiencia || 0, calidad: v.calidad || 0, volveriamos: v.volveriamos, maps: v.maps, notas: v.notas };
   }
   function opts(list, cur) {
     const l = list.indexOf(cur) < 0 && cur ? list.concat([cur]) : list;
@@ -436,6 +440,8 @@
       '<div class="fgrid">' +
       '<div class="fld full"><label class="lab" for="f-restaurante">Restaurante</label><input id="f-restaurante" name="restaurante" list="dl-rest" autocomplete="off" placeholder="Casa Lola" value="' + esc(f.restaurante) + '"><p class="err" id="e-restaurante" hidden>Escribe el nombre del restaurante</p></div>' +
       '<div class="fld"><label class="lab" for="f-fecha">Fecha</label><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
+      '<div class="fld"><label class="lab" for="f-momento">Momento</label><select id="f-momento" name="momento"><option value=""' + (f.momento ? '' : ' selected') + '>Elige…</option>' + MOMENTOS.map((o) => '<option' + (o === f.momento ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select><p class="err" id="e-momento" hidden>Elige una opción</p></div>' +
+      '<div class="fld"><label class="lab" for="f-servicio">Consumo</label><select id="f-servicio" name="servicio"><option value=""' + (f.servicio ? '' : ' selected') + '>Elige…</option>' + SERVICIOS.map((o) => '<option' + (o === f.servicio ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select><p class="err" id="e-servicio" hidden>Elige una opción</p></div>' +
       '<div class="fld"><label class="lab" for="f-ciudad">Ciudad</label><input id="f-ciudad" name="ciudad" list="dl-city" autocomplete="off" placeholder="Madrid" value="' + esc(f.ciudad) + '"><p class="err" id="e-ciudad" hidden>Escribe la ciudad</p></div>' +
       '<div class="fld"><label class="lab" for="f-tipo">Tipo</label><select id="f-tipo" name="tipo">' + opts(TIPOS, f.tipo) + '</select></div>' +
       '<div class="fld"><label class="lab" for="f-cocina">Cocina</label><select id="f-cocina" name="cocina">' + opts(COCINAS, f.cocina) + '</select></div>' +
@@ -465,6 +471,8 @@
     chk('restaurante', f.restaurante.trim().length > 0);
     chk('fecha', /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
     chk('ciudad', f.ciudad.trim().length > 0);
+    chk('momento', MOMENTOS.indexOf(f.momento) >= 0);
+    chk('servicio', SERVICIOS.indexOf(f.servicio) >= 0);
     chk('gasto', f.gasto === '' || (num(f.gasto) != null && num(f.gasto) >= 0));
     ['comida', 'experiencia', 'calidad'].forEach((k) => chk(k, f[k] >= 1 && f[k] <= 5));
     chk('volveriamos', VOLS.indexOf(f.volveriamos) >= 0);
@@ -475,7 +483,7 @@
       return;
     }
     const rec = {
-      id: state.editId || undefined, restaurante: f.restaurante.trim(), fecha: f.fecha, ciudad: f.ciudad.trim(),
+      id: state.editId || undefined, restaurante: f.restaurante.trim(), fecha: f.fecha, momento: f.momento, servicio: f.servicio, ciudad: f.ciudad.trim(),
       tipo: f.tipo, cocina: f.cocina, gasto: f.gasto === '' ? null : num(f.gasto),
       comida: f.comida, experiencia: f.experiencia, calidad: f.calidad, volveriamos: f.volveriamos,
       maps: f.maps.trim(), notas: f.notas.trim()
