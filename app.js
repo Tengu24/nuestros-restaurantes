@@ -28,7 +28,7 @@
 
   const state = {
     visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
-    editId: null, form: null, loading: false, offline: false, gastoView: 'mes'
+    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes'
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -340,8 +340,15 @@
         '<div class="legend"><span><i class="sw-si"></i>Sí ' + vc['Sí'] + '</span><span><i class="sw-tal"></i>Tal vez ' + vc['Tal vez'] + '</span><span><i class="sw-no"></i>No ' + vc['No'] + '</span></div>'
       : '<p class="note">Todavía no hay respuestas.</p>';
 
+    const visitasBody = state.visitasView === 'anio'
+      ? (yearItems.length ? hbars(yearItems) : '<p class="note">Sin visitas por año.</p>')
+      : columns(mesVis, String);
+    const visitasSub = state.visitasView === 'anio' ? 'Visitas totales por año' : 'Últimos 12 meses';
+    const visitasCard = '<section class="card"><div class="seg card-seg" data-active="' + state.visitasView + '" role="radiogroup" aria-label="Periodo de visitas">' +
+      [['mes', 'Visitas por mes'], ['anio', 'Visitas por año']].map((o) => '<button type="button" role="radio" aria-checked="' + (state.visitasView === o[0]) + '" data-visitas-view="' + o[0] + '">' + o[1] + '</button>').join('') +
+      '</div><p class="sub">' + esc(visitasSub) + '</p><div class="cbody">' + visitasBody + '</div></section>';
     const actividad = [
-      card('Visitas', 'Últimos 12 meses y por año', columns(mesVis, String) + '<div class="chart-sub">Por año</div>' + hbars(yearItems)),
+      visitasCard,
       card('Día de la semana', 'Días con más visitas', diaItems.length ? hbars(diaItems) : '<p class="note">Sin fechas válidas.</p>'),
       card('Momento del día', 'Desayuno, comida, merienda o cena', hbars(momentoItems))
     ];
@@ -359,7 +366,7 @@
       ? (gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos por año.</p>')
       : columns(mesGasto, (n) => nf0.format(Math.round(n)));
     const gastoSub = state.gastoView === 'anio' ? 'Gasto total por año' : (gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes));
-    const gastoCard = '<section class="card"><div class="seg card-seg" role="radiogroup" aria-label="Periodo de gasto">' +
+    const gastoCard = '<section class="card"><div class="seg card-seg" data-active="' + state.gastoView + '" role="radiogroup" aria-label="Periodo de gasto">' +
       [['mes', 'Gasto por mes'], ['anio', 'Gasto por año']].map((o) => '<button type="button" role="radio" aria-checked="' + (state.gastoView === o[0]) + '" data-gasto-view="' + o[0] + '">' + o[1] + '</button>').join('') +
       '</div><p class="sub">' + esc(gastoSub) + '</p><div class="cbody">' + gastoBody + '</div></section>';
     const gasto = [
@@ -560,8 +567,11 @@
 
     const res = $('#view-resumen');
     res.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-gasto-view]');
-      if (b) { state.gastoView = b.dataset.gastoView; renderResumen(); }
+      const b = e.target.closest('[data-gasto-view],[data-visitas-view]');
+      if (!b) return;
+      if (b.dataset.gastoView) state.gastoView = b.dataset.gastoView;
+      if (b.dataset.visitasView) state.visitasView = b.dataset.visitasView;
+      renderResumen();
     });
     const vis = $('#view-visitas');
     vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; renderRows(); } });

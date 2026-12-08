@@ -1,4 +1,4 @@
-const CACHE = 'nuestros-sitios-v58';
+const CACHE = 'nuestros-sitios-v59';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

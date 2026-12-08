@@ -157,8 +157,12 @@ input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 0.5px solid var(--line2); background: none; color: var(--mut); font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
 .seg button[aria-checked="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.card-seg { margin-bottom: 10px; }
-.card-seg button { min-height: 40px; font-size: 14px; }
+.card-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 10px; padding: 3px; border-radius: 999px; background: var(--surface2); border: 0.5px solid var(--line); overflow: hidden; }
+.card-seg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--ink); transition: transform .25s ease; }
+.card-seg[data-active="anio"]::before { transform: translateX(100%); }
+.card-seg button { position: relative; z-index: 1; min-height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--mut); font-size: 13px; font-weight: 600; padding: 0 10px; }
+.card-seg button[aria-checked="true"] { background: transparent; color: var(--bg); border-color: transparent; }
+.card-seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .rates { display: grid; gap: 10px 14px; grid-template-columns: 1fr; }
 .notebox { display: flex; justify-content: space-between; align-items: center; background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin: 4px 0 14px; }
 .notebox b { font-size: 22px; font-weight: 500; }
