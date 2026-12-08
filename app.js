@@ -248,11 +248,15 @@
     }).join('') + '</div>';
   }
   function card(title, sub, body) {
-    return '<section class="card"><h3>' + esc(title) + '</h3>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:10px"></div>') + body + '</section>';
+    return '<section class="card"><h3>' + esc(title) + '</h3>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:10px"></div>') + '<div class="cbody">' + body + '</div></section>';
   }
   function srows(items) {
     if (!items.length) return '<p class="note">Todavía no hay datos para esto.</p>';
     return items.map((i) => '<div class="srow"><div><b>' + esc(i.name) + '</b><small>' + esc(i.meta) + '</small></div><div class="r">' + esc(i.right) + '</div></div>').join('');
+  }
+  function avgTable(groups, fmt) {
+    if (!groups.length) return '<p class="note">Todavía no hay datos para esto.</p>';
+    return groups.map((g) => '<div class="trow"><span class="tl" title="' + esc(g.label) + '">' + esc(g.label) + '</span><span class="tv">' + g.n + (g.n === 1 ? ' visita' : ' visitas') + '</span><span class="tr">' + esc(fmt(g.value)) + '</span></div>').join('');
   }
 
   function renderResumen() {
@@ -302,10 +306,10 @@
     const evitar = rest.filter((r) => (r.nota != null && r.nota < 3) || r.last.volveriamos === 'No')
       .sort((a, b) => (a.nota || 0) - (b.nota || 0)).slice(0, 5);
 
-    const porCocina = groupAvg(V, 'cocina', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
-    const porTipo = groupAvg(V, 'tipo', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
-    const porCiudad = groupAvg(V, 'ciudad', (v) => v.nota).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: dec(g.value) }));
-    const gastoCiudad = groupAvg(V, 'ciudad', (v) => v.gasto).map((g) => ({ label: g.label + ' (' + g.n + ')', value: g.value, text: eur(g.value) }));
+    const porCocina = groupAvg(V, 'cocina', (v) => v.nota);
+    const porTipo = groupAvg(V, 'tipo', (v) => v.nota);
+    const porCiudad = groupAvg(V, 'ciudad', (v) => v.nota);
+    const gastoCiudad = groupAvg(V, 'ciudad', (v) => v.gasto);
 
     const vc = { 'Sí': 0, 'Tal vez': 0, 'No': 0 };
     resp.forEach((v) => { vc[v.volveriamos]++; });
@@ -315,21 +319,31 @@
         '<div class="legend"><span><i class="sw-si"></i>Sí ' + vc['Sí'] + '</span><span><i class="sw-tal"></i>Tal vez ' + vc['Tal vez'] + '</span><span><i class="sw-no"></i>No ' + vc['No'] + '</span></div>'
       : '<p class="note">Todavía no hay respuestas.</p>';
 
-    const cards = [
+    const actividad = [
       card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
-      card('Visitas por año', null, hbars(yearItems)),
+      card('Visitas por año', null, hbars(yearItems))
+    ];
+    const favoritos = [
       card('Los que más repetimos', 'Sitios con más de una visita', repBody + masVisitado),
       card('Mejor valorados', 'Nota media por sitio', mejores.length ? hbars(mejores.map((r) => ({ label: r.name, value: r.nota, text: dec(r.nota) })), 5) : '<p class="note">Sin notas todavía.</p>'),
-      card('Nota por cocina', 'Entre paréntesis, nº de visitas', hbars(porCocina, 5)),
-      card('Nota por tipo de sitio', null, hbars(porTipo, 5)),
-      card('Nota por ciudad', null, hbars(porCiudad, 5)),
-      card('Gasto medio por ciudad', 'Por visita', conGasto.length ? hbars(gastoCiudad) : '<p class="note">Sin gastos apuntados.</p>'),
+      card('Mejor calidad/precio', null, srows(calPrecio.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: dec(r.calidad) + ' de 5' }))))
+    ];
+    const valoraciones = [
+      card('Nota por cocina', 'Media por visita', avgTable(porCocina, dec)),
+      card('Nota por tipo de sitio', null, avgTable(porTipo, dec)),
+      card('Nota por ciudad', null, avgTable(porCiudad, dec))
+    ];
+    const gasto = [
       card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
+      card('Gasto medio por ciudad', 'Por visita', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>')
+    ];
+    const decisiones = [
       card('¿Volveríamos?', resp.length + ' respuestas', volBody),
-      card('Mejor calidad/precio', null, srows(calPrecio.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: dec(r.calidad) + ' de 5' })))),
       card('Mejor no repetir', 'Nota baja o última visita con «No»', evitar.length ? srows(evitar.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: r.nota == null ? '—' : dec(r.nota) }))) : '<p class="note">Ninguno por ahora.</p>')
     ];
-    el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b></div>').join('') + '</div><div class="grid">' + cards.join('') + '</div>';
+    const section = (t, cs) => '<h2 class="grouptitle">' + esc(t) + '</h2><div class="grid">' + cs.join('') + '</div>';
+    el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b></div>').join('') + '</div>' +
+      section('Actividad', actividad) + section('Favoritos', favoritos) + section('Valoraciones', valoraciones) + section('Gasto', gasto) + section('Decisiones', decisiones);
   }
 
   /* ---------- Lista de visitas ---------- */
