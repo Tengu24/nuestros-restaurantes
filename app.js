@@ -270,12 +270,13 @@
     const notaMedia = avg(V.map((v) => v.nota));
     const gastoTotal = sum(V.map((v) => v.gasto));
     const conGasto = V.filter((v) => v.gasto != null);
+    const gastoPersona = conGasto.length ? (gastoTotal / conGasto.length) / 2 : null;
     const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
     const si = resp.filter((v) => v.volveriamos === 'Sí').length;
     const kpis = [
       ['Visitas', String(V.length)], ['Sitios distintos', String(rest.length)],
       ['Nota media', notaMedia == null ? '—' : dec(notaMedia)], ['Gasto total', eur(gastoTotal)],
-      ['Gasto medio', conGasto.length ? eur(gastoTotal / conGasto.length) : '—'],
+      ['Gasto por persona', gastoPersona == null ? '—' : eur(gastoPersona)],
       ['Volveríamos', resp.length ? Math.round(si / resp.length * 100) + ' %' : '—']
     ];
 
@@ -293,6 +294,13 @@
     const years = {};
     V.forEach((v) => { const y = v.fecha.slice(0, 4); if (y) years[y] = (years[y] || 0) + 1; });
     const yearItems = Object.keys(years).sort().reverse().map((y) => ({ label: y, value: years[y], text: String(years[y]) }));
+    const gastoYear = {};
+    V.forEach((v) => { const y = v.fecha.slice(0, 4); if (y && v.gasto != null) gastoYear[y] = (gastoYear[y] || 0) + v.gasto; });
+    const gastoYearItems = Object.keys(gastoYear).sort().reverse().map((y) => ({ label: y, value: gastoYear[y], text: eur(gastoYear[y]) }));
+    const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const diaCount = [0, 0, 0, 0, 0, 0, 0];
+    V.forEach((v) => { const d = new Date(v.fecha + 'T12:00:00'); if (!isNaN(d.getTime())) diaCount[d.getDay()]++; });
+    const diaItems = diaCount.map((n, i) => ({ label: DIAS[i], value: n, text: String(n) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
 
     const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
     const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
@@ -321,7 +329,8 @@
 
     const actividad = [
       card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
-      card('Visitas por año', null, hbars(yearItems))
+      card('Visitas por año', null, hbars(yearItems)),
+      card('Día de la semana', 'Días con más visitas', diaItems.length ? hbars(diaItems) : '<p class="note">Sin fechas válidas.</p>')
     ];
     const favoritos = [
       card('Los que más repetimos', 'Sitios con más de una visita', repBody + masVisitado),
@@ -334,16 +343,17 @@
       card('Nota por ciudad', null, avgTable(porCiudad, dec))
     ];
     const gasto = [
+      card('Gasto por año', null, gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos apuntados.</p>'),
       card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
-      card('Gasto medio por ciudad', 'Por visita', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>')
+      card('Gasto medio por ciudad', 'Por comida', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>')
     ];
     const decisiones = [
       card('¿Volveríamos?', resp.length + ' respuestas', volBody),
       card('Mejor no repetir', 'Nota baja o última visita con «No»', evitar.length ? srows(evitar.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina].filter(Boolean).join(' · '), right: r.nota == null ? '—' : dec(r.nota) }))) : '<p class="note">Ninguno por ahora.</p>')
     ];
-    const section = (t, cs) => '<h2 class="grouptitle">' + esc(t) + '</h2><div class="grid">' + cs.join('') + '</div>';
+    const section = (t, cs, natural) => '<h2 class="grouptitle">' + esc(t) + '</h2><div class="grid' + (natural ? ' grid-natural' : '') + '">' + cs.join('') + '</div>';
     el.innerHTML = '<div class="kpis">' + kpis.map((k) => '<div class="kpi"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b></div>').join('') + '</div>' +
-      section('Actividad', actividad) + section('Favoritos', favoritos) + section('Valoraciones', valoraciones) + section('Gasto', gasto) + section('Decisiones', decisiones);
+      section('Actividad', actividad) + section('Favoritos', favoritos) + section('Valoraciones', valoraciones) + section('Gasto', gasto) + section('Decisiones', decisiones, true);
   }
 
   /* ---------- Lista de visitas ---------- */
@@ -371,11 +381,11 @@
     list = list.slice().sort((a, b) => by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gasto || 0) - (a.gasto || 0) : b.fecha.localeCompare(a.fecha));
     $('#count').textContent = list.length + (list.length === 1 ? ' visita' : ' visitas');
     $('#rows').innerHTML = list.length ? list.map((v) =>
-      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div><div class="nm">' + esc(v.restaurante) + '</div><div class="mt">' +
+      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div class="v-main"><div class="nm">' + esc(v.restaurante) + '</div><div class="mt">' +
       esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<div><span class="nt">' + (v.nota == null ? '—' : dec(v.nota)) + '</span></div>' +
-      '<div><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
-      (v.volveriamos ? '<span class="pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span></span>') + '</button>'
+      '<div class="v-score"><span class="nt"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>' + (v.nota == null ? '—' : dec(v.nota)) + '</span><span class="nt-l">Nota</span></div>' +
+      '<div class="v-gasto"><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
+      (v.volveriamos ? '<span class="pill v-pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span class="v-pill" hidden></span>') + '</button>'
     ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
   }
 

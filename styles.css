@@ -60,6 +60,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 .kpi small { display: block; font-size: 12px; color: var(--mut); }
 .kpi b { font-size: 22px; font-weight: 500; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: stretch; }
+.grid-natural { align-items: start; }
 .card { background: var(--surface); border: 0.5px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; }
 .card h3 { font-size: 15px; font-weight: 500; }
 .card .sub { font-size: 12px; color: var(--mut); margin-top: 2px; margin-bottom: 12px; }
@@ -113,17 +114,24 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .chips button { flex: none; border: 0.5px solid var(--line2); background: none; color: var(--mut); border-radius: 18px; padding: 0 14px; min-height: 36px; font: inherit; font-size: 13px; cursor: pointer; }
 .chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.vrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 0.5px solid var(--line); padding: 14px 4px; font: inherit; color: var(--ink); cursor: pointer; }
+.vrow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 0.5px solid var(--line); padding: 14px 4px; font: inherit; color: var(--ink); cursor: pointer; }
 .vrow:hover { background: var(--surface2); }
+.v-main { min-width: 0; }
 .vrow .nm { font-weight: 500; font-size: 15px; }
-.vrow .mt { font-size: 12px; color: var(--mut); }
-.vrow .nt { font-weight: 500; text-align: right; font-size: 16px; }
-.vrow .gs { font-size: 12px; color: var(--mut); text-align: right; display: block; }
-.pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface2); color: var(--mut); margin-top: 4px; }
+.vrow .mt { font-size: 12px; color: var(--mut); margin-top: 2px; }
+.v-score { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.vrow .nt { font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; gap: 5px; }
+.vrow .nt .star { width: 14px; height: 14px; fill: var(--acc); flex: none; }
+.vrow .nt-l { font-size: 11px; color: var(--mut); }
+.v-gasto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vrow .gs { font-size: 12px; color: var(--mut); }
+.pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--surface2); color: var(--mut); }
 .pill.si { background: var(--accbg); color: var(--acc-text); }
 @media (min-width: 820px) {
-  .vrow { grid-template-columns: 1fr 90px 90px 150px; align-items: center; padding: 12px 10px; }
-  .vrow .pill { margin: 0; justify-self: start; }
+  .vrow { display: grid; grid-template-columns: 1fr 90px 90px 150px; align-items: center; gap: 4px 12px; padding: 12px 10px; }
+  .v-score { align-self: auto; }
+  .vrow .nt-l { display: none; }
+  .vrow .pill { justify-self: start; }
   .vrow .nt, .vrow .gs { font-size: 14px; }
 }
 .count { font-size: 13px; color: var(--mut); margin: 6px 0; }
@@ -132,11 +140,11 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 .formwrap { max-width: 680px; margin: 0 auto; }
 .fgrid { display: grid; gap: 4px 14px; grid-template-columns: 1fr; }
 @media (min-width: 600px) { .fgrid { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
-.fld { margin-bottom: 12px; }
+.fld { margin-bottom: 12px; min-width: 0; }
 .lab { display: block; font-size: 13px; color: var(--mut); margin-bottom: 6px; }
 input, select, textarea {
   font: inherit; font-size: 16px; color: var(--ink); background: var(--surface2);
-  border: 0.5px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; width: 100%;
+  border: 0.5px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; min-width: 0; width: 100%;
 }
 textarea { padding: 10px 12px; min-height: 84px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
