@@ -271,13 +271,14 @@
     const gastoTotal = sum(V.map((v) => v.gasto));
     const conGasto = V.filter((v) => v.gasto != null);
     const gastoPersona = conGasto.length ? (gastoTotal / conGasto.length) / 2 : null;
+    const gastoComida = conGasto.length ? gastoTotal / conGasto.length : null;
     const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
     const si = resp.filter((v) => v.volveriamos === 'Sí').length;
     const kpis = [
       ['Visitas', String(V.length)], ['Sitios distintos', String(rest.length)],
       ['Nota media', notaMedia == null ? '—' : dec(notaMedia)], ['Gasto total', eur(gastoTotal)],
       ['Gasto por persona', gastoPersona == null ? '—' : eur(gastoPersona)],
-      ['Volveríamos', resp.length ? Math.round(si / resp.length * 100) + ' %' : '—']
+      ['Gasto medio por comida', gastoComida == null ? '—' : eur(gastoComida)]
     ];
 
     const now = new Date(); const mesVis = []; const mesGasto = [];
