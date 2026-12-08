@@ -306,6 +306,12 @@
     const diaCount = [0, 0, 0, 0, 0, 0, 0];
     V.forEach((v) => { const d = new Date(v.fecha + 'T12:00:00'); if (!isNaN(d.getTime())) diaCount[d.getDay()]++; });
     const diaItems = diaCount.map((n, i) => ({ label: DIAS[i], value: n, text: String(n) })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+    const momentoItems = MOMENTOS.map((m) => { const n = V.filter((v) => v.momento === m).length; return { label: m, value: n, text: String(n) }; });
+    const servicioItems = SERVICIOS.map((s) => {
+      const list = V.filter((v) => v.servicio === s);
+      const g = sum(list.map((v) => v.gasto));
+      return { label: s, value: list.length, text: String(list.length) + (g > 0 ? ' · ' + eur(g) : '') };
+    });
 
     const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
     const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
@@ -335,7 +341,8 @@
     const actividad = [
       card('Visitas por mes', 'Últimos 12 meses', columns(mesVis, String)),
       card('Visitas por año', null, hbars(yearItems)),
-      card('Día de la semana', 'Días con más visitas', diaItems.length ? hbars(diaItems) : '<p class="note">Sin fechas válidas.</p>')
+      card('Día de la semana', 'Días con más visitas', diaItems.length ? hbars(diaItems) : '<p class="note">Sin fechas válidas.</p>'),
+      card('Momento del día', 'Desayuno, comida, merienda o cena', hbars(momentoItems))
     ];
     const favoritos = [
       card('Los que más repetimos', 'Sitios con más de una visita', repBody + masVisitado),
@@ -350,7 +357,8 @@
     const gasto = [
       card('Gasto por año', null, gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos apuntados.</p>'),
       card('Gasto por mes', gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), columns(mesGasto, (n) => nf0.format(Math.round(n)))),
-      card('Gasto medio por ciudad', 'Por comida', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>')
+      card('Gasto medio por ciudad', 'Por comida', conGasto.length ? avgTable(gastoCiudad, eur) : '<p class="note">Sin gastos apuntados.</p>'),
+      card('Consumo', 'En el local o a domicilio', hbars(servicioItems))
     ];
     const decisiones = [
       card('¿Volveríamos?', resp.length + ' respuestas', volBody),
