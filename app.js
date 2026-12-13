@@ -582,6 +582,13 @@
   function bind() {
     window.addEventListener('hashchange', route);
     document.addEventListener('click', (e) => { $$('details.dd[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
+    const fixNav = () => {
+      const nav = $('.nav'); const vv = window.visualViewport;
+      if (!nav || !vv) return;
+      nav.style.bottom = (window.innerHeight - vv.offsetTop - vv.height) + 'px';
+    };
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', fixNav); window.visualViewport.addEventListener('scroll', fixNav); }
+    window.addEventListener('resize', fixNav); window.addEventListener('orientationchange', fixNav); fixNav();
     $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     $('#btn-sync').addEventListener('click', () => load(true));
     $('#btn-logout').addEventListener('click', () => { logout(); showLogin(); });
