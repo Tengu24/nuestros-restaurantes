@@ -581,6 +581,7 @@
   /* ---------- Eventos ---------- */
   function bind() {
     window.addEventListener('hashchange', route);
+    document.addEventListener('click', (e) => { $$('details.dd[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
     $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     $('#btn-sync').addEventListener('click', () => load(true));
     $('#btn-logout').addEventListener('click', () => { logout(); showLogin(); });
