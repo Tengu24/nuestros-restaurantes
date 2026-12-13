@@ -113,10 +113,17 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 110px; }
 
 /* Lista de visitas */
 .tools { display: grid; gap: 10px; margin-bottom: 8px; }
-@media (min-width: 700px) { .tools { grid-template-columns: 1fr 200px; } .tools .chips { grid-column: 1 / -1; } }
-.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
-.chips button { flex: none; border: 0.5px solid var(--line2); background: none; color: var(--mut); border-radius: 18px; padding: 0 14px; min-height: 36px; font: inherit; font-size: 13px; cursor: pointer; }
-.chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+@media (min-width: 720px) { .tools { grid-template-columns: 1.2fr 150px 150px 190px; } }
+.dd { position: relative; }
+.dd summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px; font-size: 16px; color: var(--ink); background: var(--surface2); border: 0.5px solid var(--line2); border-radius: 12px; }
+.dd summary::-webkit-details-marker { display: none; }
+.dd summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 1.5px solid var(--mut); border-bottom: 1.5px solid var(--mut); transform: rotate(45deg) translateY(-2px); transition: transform .15s ease; }
+.dd[open] summary::after { transform: rotate(225deg) translateY(-1px); }
+.dd-body { position: absolute; z-index: 25; top: calc(100% + 6px); left: 0; right: 0; display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 0.5px solid var(--line2); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+.dd-body label { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.dd-body label:hover { background: var(--surface2); }
+.dd-body input { width: 18px; height: 18px; accent-color: var(--acc); }
 .vrow { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "main score" "meta meta" "gasto pill"; gap: 7px 12px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-bottom: 0.5px solid var(--line); padding: 14px 4px; font: inherit; color: var(--ink); cursor: pointer; }
 .vrow:hover { background: var(--surface2); }
 .v-main { grid-area: main; min-width: 0; }
@@ -158,6 +165,9 @@ input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 0.5px solid var(--line2); background: none; color: var(--mut); font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
 .seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.seg-wrap { flex-wrap: wrap; }
+.seg-wrap button { flex: 1 1 30%; min-width: 80px; font-size: 14px; }
+@media (max-width: 480px) { .seg-wrap button { flex-basis: 32%; min-width: 72px; font-size: 13px; } }
 .card-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 10px; padding: 3px; border-radius: 999px; background: var(--surface2); border: 0.5px solid var(--line); overflow: hidden; }
 .card-seg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--ink); transition: transform .25s ease; }
 .card-seg[data-active="anio"]::before { transform: translateX(100%); }

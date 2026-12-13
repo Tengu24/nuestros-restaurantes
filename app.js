@@ -7,8 +7,8 @@
   const COCINAS = ['Española', 'Japonesa', 'Italiana', 'Hamburguesa', 'Pizza', 'India', 'Kebab', 'Mexicana', 'Otra'];
   const VOLS = ['Sí', 'Tal vez', 'No'];
   const MOMENTOS = ['Desayuno', 'Brunch', 'Comida', 'Merienda', 'Cena', 'Copas'];
-  const SERVICIOS = ['En local', 'A domicilio'];
-  const DIETAS = ['Vegano', 'Vegetariano', 'Sin gluten'];
+  const SERVICIOS = ['En local', 'A domicilio', 'Para recoger'];
+  const DIETAS = ['Vegano', 'Vegetariano', 'Sin gluten', 'Omnívoro'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const VIEWS = ['resumen', 'visitas', 'anadir'];
 
@@ -45,9 +45,9 @@
     return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   }
   function capWords(s) { s = String(s || ''); return s.replace(/(^|\s)\S/g, (m) => m.toLocaleUpperCase('es')); }
-  const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
+  const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: 'always' });
   const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const eur = (n) => nf0.format(Math.round(n)) + ' €';
+  const eur = (n) => nf2.format(n) + ' €';
   const dec = (n) => nf1.format(n);
   function fdate(iso) { const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
   function today() {
@@ -109,7 +109,7 @@
   }
   function visitNota(v) {
     const c = v.comida || null, e = v.experiencia || null, q = v.calidad || null;
-    if (v.servicio === 'A domicilio') {
+    if (v.servicio === 'A domicilio' || v.servicio === 'Para recoger') {
       if (c == null || q == null) return null;
       const a = [c, q]; if (e != null) a.push(e);
       return Math.round(avg(a) * 100) / 100;
@@ -392,7 +392,7 @@
     const gastoCard = periodCard('Periodo de gasto', state.gastoView,
       [['mes', 'Gasto por mes'], ['anio', 'Gasto por año']],
       { mes: gastoMes == null ? 'Últimos 12 meses' : 'Media mensual: ' + eur(gastoMes), anio: 'Gasto total por año' },
-      { mes: columns(mesGasto, (n) => nf0.format(Math.round(n))), anio: gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos por año.</p>' },
+      { mes: columns(mesGasto, (n) => nf2.format(n)), anio: gastoYearItems.length ? hbars(gastoYearItems) : '<p class="note">Sin gastos por año.</p>' },
       'gasto-view');
     const gasto = [
       gastoCard,
@@ -418,13 +418,20 @@
     }
     const cities = ['Todas'].concat(Array.from(new Set(V.map((v) => v.ciudad).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
     if (cities.indexOf(state.city) < 0) state.city = 'Todas';
-    el.innerHTML = '<div class="tools"><div><label class="lab" for="q">Buscar</label><input id="q" type="search" placeholder="Nombre, ciudad o cocina" value="' + esc(state.q) + '"></div>' +
+    el.innerHTML = '<div class="tools">' +
+      '<div><label class="lab" for="q">Buscar</label><input id="q" type="search" placeholder="Nombre, ciudad o cocina" value="' + esc(state.q) + '"></div>' +
       '<div><label class="lab" for="sort">Ordenar por</label><select id="sort"><option value="fecha">Fecha</option><option value="nota">Nota</option><option value="gasto">Gasto</option></select></div>' +
-      '<div><label class="lab">Tipo de comida</label><div class="chips" id="diet-chips">' + DIETAS.map((d) => '<button type="button" aria-pressed="' + ((state.dietFilter || []).indexOf(d) >= 0) + '" data-dieta="' + esc(d) + '">' + esc(d) + '</button>').join('') + '</div></div>' +
-      '<div class="chips" id="chips">' + cities.map((c) => '<button type="button" aria-pressed="' + (c === state.city) + '" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div></div>' +
-      '<p class="count" id="count"></p><div id="rows"></div>';
+      '<div><label class="lab" for="city">Ciudad</label><select id="city">' + cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.city ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>' +
+      '<div><label class="lab" for="diet-dd">Tipo de comida</label><details class="dd" id="diet-dd"><summary><span id="diet-sum">Todos</span></summary><div class="dd-body">' + DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.dietFilter || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
+      '</div><p class="count" id="count"></p><div id="rows"></div>';
     $('#sort').value = state.sort;
+    updateDietUI();
     renderRows();
+  }
+  function updateDietUI() {
+    const sel = state.dietFilter || [];
+    const sum = $('#diet-sum'); if (sum) sum.textContent = sel.length ? sel.join(' · ') : 'Todos';
+    $$('#diet-dd input[type="checkbox"]').forEach((cb) => { cb.checked = sel.indexOf(cb.value) >= 0; });
   }
   function visitMeta(v) {
     return esc([fdate(v.fecha), v.ciudad, v.cocina, v.momento, v.servicio].filter(Boolean).join(' · ') + ((v.dietas && v.dietas.length) ? ' · Tipo de comida: ' + v.dietas.join(' · ') : ''));
@@ -491,7 +498,7 @@
     const rate = (k, label) => '<div class="fld"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg" role="radiogroup" aria-labelledby="l-' + k + '" data-k="' + k + '">' +
       [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" aria-checked="' + (f[k] === n) + '" data-n="' + n + '">' + n + '</button>').join('') +
       '</div><p class="err" id="e-' + k + '" hidden>Elige una puntuación</p></div>';
-    const choice = (k, label, list, cur, multi, full) => '<div class="fld' + ((full || multi) ? ' full' : '') + '"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg" role="' + (multi ? 'group' : 'radiogroup') + '" aria-labelledby="l-' + k + '" data-k="' + k + '"' + (multi ? ' data-multi="1"' : '') + '>' +
+    const choice = (k, label, list, cur, multi, full) => '<div class="fld' + ((full || multi) ? ' full' : '') + '"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg seg-wrap" role="' + (multi ? 'group' : 'radiogroup') + '" aria-labelledby="l-' + k + '" data-k="' + k + '"' + (multi ? ' data-multi="1"' : '') + '>' +
       list.map((o) => multi
         ? '<button type="button" aria-pressed="' + ((cur || []).indexOf(o) >= 0) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'
         : '<button type="button" role="radio" aria-checked="' + (cur === o) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') +
@@ -537,7 +544,8 @@
     chk('servicio', SERVICIOS.indexOf(f.servicio) >= 0);
     chk('gasto', f.gasto === '' || (num(f.gasto) != null && num(f.gasto) >= 0));
     ['comida', 'calidad'].forEach((k) => chk(k, f[k] >= 1 && f[k] <= 5));
-    chk('experiencia', f.servicio === 'A domicilio' ? (f.experiencia === 0 || (f.experiencia >= 1 && f.experiencia <= 5)) : (f.experiencia >= 1 && f.experiencia <= 5));
+    const expOptional = f.servicio === 'A domicilio' || f.servicio === 'Para recoger';
+    chk('experiencia', expOptional ? (f.experiencia === 0 || (f.experiencia >= 1 && f.experiencia <= 5)) : (f.experiencia >= 1 && f.experiencia <= 5));
     chk('volveriamos', VOLS.indexOf(f.volveriamos) >= 0);
     chk('maps', !f.maps.trim() || !!safeUrl(f.maps.trim()));
     if (bad.length) {
@@ -619,19 +627,16 @@
     });
     const vis = $('#view-visitas');
     vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; renderRows(); } });
-    vis.addEventListener('change', (e) => { if (e.target.id === 'sort') { state.sort = e.target.value; renderRows(); } });
-    vis.addEventListener('click', (e) => {
-      const d = e.target.closest('[data-dieta]');
-      if (d) {
-        const val = d.dataset.dieta, i = state.dietFilter.indexOf(val);
-        if (i >= 0) state.dietFilter.splice(i, 1); else state.dietFilter.push(val);
-        $$('#diet-chips button').forEach((b) => b.setAttribute('aria-pressed', String(state.dietFilter.indexOf(b.dataset.dieta) >= 0)));
-        renderRows(); return;
+    vis.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.id === 'sort') { state.sort = t.value; renderRows(); return; }
+      if (t.id === 'city') { state.city = t.value; renderRows(); return; }
+      if (t.type === 'checkbox' && t.closest('#diet-dd')) {
+        state.dietFilter = $$('#diet-dd input[type="checkbox"]:checked').map((x) => x.value);
+        updateDietUI(); renderRows();
       }
-      const c = e.target.closest('[data-c]');
-      if (c) { state.city = c.dataset.c; $$('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === c))); renderRows(); return; }
-      const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id);
     });
+    vis.addEventListener('click', (e) => { const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id); });
 
     const dlg = $('#dlg');
     dlg.addEventListener('click', (e) => {
