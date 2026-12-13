@@ -225,7 +225,7 @@
   function go(view) {
     if (state.view === 'anadir' && view !== 'anadir' && state.editId) { state.editId = null; state.form = formDefaults(); }
     state.view = view;
-    VIEWS.forEach((v) => { $('#view-' + v).hidden = v !== view; });
+    VIEWS.forEach((v) => { const s = $('#view-' + v); if (s) s.hidden = v !== view; });
     $$('.nav a').forEach((a) => { if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (view === 'resumen') renderResumen();
     if (view === 'visitas') renderVisitas();
@@ -300,7 +300,7 @@
   }
 
   function renderResumen() {
-    const el = $('#view-resumen');
+    const el = $('#view-resumen'); if (!el) return;
     const V = state.visits;
     if (!V.length) {
       el.innerHTML = '<div class="empty"><h2>Empieza vuestro registro</h2><p>Todavía no hay visitas. Apunta la primera y aquí aparecerán las estadísticas.</p><a class="btn pri" href="#anadir" style="display:inline-flex;align-items:center;text-decoration:none">Añadir visita</a></div>';
@@ -415,7 +415,7 @@
 
   /* ---------- Lista de visitas ---------- */
   function renderVisitas() {
-    const el = $('#view-visitas');
+    const el = $('#view-visitas'); if (!el) return;
     const V = state.visits;
     if (!V.length) {
       el.innerHTML = '<div class="empty"><h2>No hay visitas</h2><p>Cuando apuntéis la primera, aparecerá aquí.</p><a class="btn pri" href="#anadir" style="display:inline-flex;align-items:center;text-decoration:none">Añadir visita</a></div>';
@@ -487,7 +487,7 @@
     })).sort((a, b) => a.name.localeCompare(b.name));
   }
   function renderMapa() {
-    const el = $('#view-mapa');
+    const el = $('#view-mapa'); if (!el) return;
     if (!$('#mapa-map')) {
       el.innerHTML = '<div id="mapa-tools"></div><p class="count" id="mapa-count"></p><div id="mapa-map" class="mapa-map"></div>';
     }
@@ -613,6 +613,7 @@
     if (b) b.innerHTML = cities.map((n) => '<option value="' + esc(n) + '">').join('');
   }
   function renderForm() {
+    const fv = $('#view-anadir'); if (!fv) return;
     if (!state.form) state.form = formDefaults();
     const f = state.form, edit = !!state.editId;
     const rate = (k, label) => '<div class="fld"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg" role="radiogroup" aria-labelledby="l-' + k + '" data-k="' + k + '">' +
@@ -773,7 +774,7 @@
     vis.addEventListener('click', (e) => { const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id); });
 
     const mapa = $('#view-mapa');
-    mapa.addEventListener('change', (e) => {
+    if (mapa) mapa.addEventListener('change', (e) => {
       const t = e.target;
       if (t.id === 'mapa-city') { state.mapCity = t.value; updateMapMarkers(); return; }
       if (t.type === 'checkbox' && t.closest('#mapa-diet-dd')) {
