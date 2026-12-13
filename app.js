@@ -71,7 +71,7 @@
       const d3 = s.match(/!3d(-?\d+(?:\.\d+)?)/); const d4 = s.match(/!4d(-?\d+(?:\.\d+)?)/);
       if (d3 && d4) return d3[1] + ',' + d4[1];
       if (at) return at[1] + ',' + at[2];
-      const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('ll');
+      const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('destination') || u.searchParams.get('daddr') || u.searchParams.get('center') || u.searchParams.get('ll');
       if (q) return q;
       const place = s.match(/\/maps\/place\/([^/?#]+)/);
       return place ? decodeURIComponent(place[1].replace(/\+/g, ' ')) : '';
@@ -79,6 +79,7 @@
   }
   function mapsEmbed(url) {
     if (!url) return '';
+    if (/\/maps\/embed|output=embed/i.test(url)) return url;
     const q = mapsQuery(url);
     if (q) return 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&t=&z=15&ie=UTF8&iwloc=&hl=es&output=embed';
     try {
@@ -459,19 +460,34 @@
   /* ---------- Detalle ---------- */
   function openDetail(id) {
     const v = state.visits.find((x) => x.id === id); if (!v) return;
+    const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
+    const paint = (m, em) => {
+      $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
+        row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—') + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
+        row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
+        row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
+        '</dl><div class="dl-mapbox">' + (em ? '<div class="dl-map"><iframe src="' + esc(em) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') + '</div>' +
+        (m ? '<p class="dl-maplink"><a class="btn" href="' + esc(m) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
+        (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
+        '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
+        '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
+      $('#dlg').showModal();
+      return $('#dlg .dl-mapbox');
+    };
     const maps = safeUrl(v.maps);
     const embed = maps ? mapsEmbed(maps) : '';
-    const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
-    $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
-      row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—') + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
-      row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
-      row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
-      '</dl>' + (embed ? '<div class="dl-map"><iframe src="' + esc(embed) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') +
-      (maps ? '<p class="dl-maplink"><a class="btn" href="' + esc(maps) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
-      (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
-      '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
-      '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
-    $('#dlg').showModal();
+    const box = paint(maps, embed);
+    if (maps && !embed && /(goo\.gl|maps\.app\.goo\.gl)/.test(maps)) {
+      if (box) box.innerHTML = '<p class="note">Resolviendo mapa…</p>';
+      api('resolveMaps', { url: maps }).then((r) => {
+        const nu = safeUrl((r && r.url) || '');
+        if (!nu || nu === maps) { if (box) box.innerHTML = ''; return; }
+        v.maps = nu; saveCache();
+        const em2 = mapsEmbed(nu);
+        if (em2 && box) box.innerHTML = '<div class="dl-map"><iframe src="' + esc(em2) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>';
+        const a = $('#dlg .dl-maplink a'); if (a) a.setAttribute('href', nu);
+      }).catch(() => { if (box) box.innerHTML = ''; });
+    }
   }
 
   /* ---------- Formulario ---------- */
@@ -658,7 +674,7 @@
         if (location.hash === '#anadir') go('anadir'); else location.hash = '#anadir';
       }
       if (a === 'del') {
-        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmar borrado'; return; }
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmar borrado'; return; }
         b.disabled = true;
         api('delete', { id: b.dataset.id }).then(() => {
           state.visits = state.visits.filter((v) => v.id !== b.dataset.id); saveCache(); dlg.close(); renderAll(); toast('Visita borrada');
