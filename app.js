@@ -591,17 +591,30 @@
     if (pts.length === 1) mapObj.setView(pts[0], 15);
     else if (pts.length > 1) mapObj.fitBounds(pts, { padding: [36, 36] });
   }
+  function initDetailMap(v) {
+    const el = $('#dl-leafmap'); if (!el || !v) return;
+    const go = () => {
+      if (typeof L === 'undefined') { loadLeaflet().then((ok) => { if (ok && $('#dl-leafmap')) go(); }); return; }
+      if (el._leaflet_id) return;
+      const m = L.map(el, { scrollWheelZoom: false, zoomControl: false, attributionControl: false }).setView([v.lat, v.lng], 15);
+      L.tileLayer(mapTileUrl(), { maxZoom: 19, attribution: TILE_ATTR }).addTo(m);
+      L.marker([v.lat, v.lng], { icon: mapPin(v.nota) }).addTo(m);
+      setTimeout(() => m.invalidateSize(), 60);
+    };
+    go();
+  }
 
   /* ---------- Detalle ---------- */
   function openDetail(id) {
     const v = state.visits.find((x) => x.id === id); if (!v) return;
+    const hasCoords = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
     const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
     const paint = (m, em) => {
       $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
         row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—') + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
         row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
         row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
-        '</dl><div class="dl-mapbox">' + (em ? '<div class="dl-map"><iframe src="' + esc(em) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '') + '</div>' +
+        '</dl><div class="dl-mapbox">' + (hasCoords ? '<div class="dl-map"><div class="dl-leafmap" id="dl-leafmap"></div></div>' : (em ? '<div class="dl-map"><iframe src="' + esc(em) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '')) + '</div>' +
         (m ? '<p class="dl-maplink"><a class="btn" href="' + esc(m) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
         (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
         '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
@@ -612,7 +625,8 @@
     const maps = safeUrl(v.maps);
     const embed = maps ? mapsEmbed(maps) : '';
     const box = paint(maps, embed);
-    if (maps && !embed && /(goo\.gl|maps\.app\.goo\.gl)/.test(maps)) {
+    initDetailMap(v);
+    if (!hasCoords && maps && !embed && /(goo\.gl|maps\.app\.goo\.gl)/.test(maps)) {
       if (box) box.innerHTML = '<p class="note">Resolviendo mapa…</p>';
       let done = false;
       const finish = (html) => { if (done || !box) return; done = true; box.innerHTML = html || ''; };

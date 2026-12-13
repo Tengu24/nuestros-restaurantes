@@ -228,6 +228,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 /* Mapa en detalle */
 .dl-map { margin: 0 0 14px; }
 .dl-map iframe { width: 100%; height: 200px; border: 0; border-radius: 10px; display: block; background: var(--surface2); }
+.dl-leafmap { width: 100%; height: 200px; border-radius: 10px; overflow: hidden; background: var(--surface2); }
 .dl-maplink { margin: 0 0 14px; }
 .dl-maplink .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; text-decoration: none; }
 
