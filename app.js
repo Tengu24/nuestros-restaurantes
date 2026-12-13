@@ -10,7 +10,7 @@
   const SERVICIOS = ['En local', 'A domicilio', 'Para recoger'];
   const DIETAS = ['Vegano', 'Vegetariano', 'Sin gluten', 'Omnívoro'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const VIEWS = ['resumen', 'visitas', 'anadir'];
+  const VIEWS = ['resumen', 'visitas', 'anadir', 'mapa'];
 
   const ICONS = {
     chart: '<path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-3"/>',
@@ -24,12 +24,13 @@
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.7-.5"/>',
     note: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
-    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>'
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'
   };
 
   const state = {
     visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
-    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes', dietFilter: []
+    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes', dietFilter: [], mapCity: 'Todas', mapDiets: []
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -133,7 +134,8 @@
       comida: num(r.comida), experiencia: num(r.experiencia), calidad: num(r.calidad),
       volveriamos: String(r.volveriamos || '').trim(),
       maps: String(r.maps || '').trim(),
-      notas: String(r.notas || '').trim()
+      notas: String(r.notas || '').trim(),
+      lat: num(r.lat), lng: num(r.lng)
     };
     v.nota = visitNota(v);
     return v;
@@ -228,6 +230,7 @@
     if (view === 'resumen') renderResumen();
     if (view === 'visitas') renderVisitas();
     if (view === 'anadir') renderForm();
+    if (view === 'mapa') renderMapa();
     window.scrollTo(0, 0);
   }
   function route() {
@@ -237,6 +240,7 @@
   function renderAll() {
     if (state.view === 'resumen') renderResumen();
     if (state.view === 'visitas') renderVisitas();
+    if (state.view === 'mapa') renderMapa();
     renderDatalists();
   }
 
@@ -457,6 +461,102 @@
     ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
   }
 
+  /* ---------- Mapa ---------- */
+  let mapObj = null, mapLayer = null;
+  function mapGroups() {
+    const m = new Map();
+    state.visits.forEach((v) => {
+      if (v.lat == null || v.lng == null || !isFinite(v.lat) || !isFinite(v.lng)) return;
+      const k = norm(v.restaurante); if (!k) return;
+      let g = m.get(k);
+      if (!g) { g = { name: v.restaurante, ciudad: v.ciudad, cocina: v.cocina, diets: {}, notas: [], volveriamos: '', maps: '', lat: v.lat, lng: v.lng, last: '' }; m.set(k, g); }
+      (v.dietas || []).forEach((d) => { g.diets[d] = 1; });
+      if (v.nota != null) g.notas.push(v.nota);
+      if (v.fecha >= g.last) {
+        g.last = v.fecha;
+        if (v.volveriamos) g.volveriamos = v.volveriamos;
+        if (v.maps) g.maps = v.maps;
+        g.lat = v.lat; g.lng = v.lng;
+        if (v.ciudad) g.ciudad = v.ciudad;
+        if (v.cocina) g.cocina = v.cocina;
+      }
+    });
+    return Array.from(m.values()).map((g) => ({
+      name: g.name, ciudad: g.ciudad, cocina: g.cocina, dietas: Object.keys(g.diets),
+      nota: avg(g.notas), volveriamos: g.volveriamos, maps: g.maps, lat: g.lat, lng: g.lng
+    })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function renderMapa() {
+    const el = $('#view-mapa');
+    if (!$('#mapa-map')) {
+      el.innerHTML = '<div id="mapa-tools"></div><p class="count" id="mapa-count"></p><div id="mapa-map" class="mapa-map"></div>';
+    }
+    paintMapaTools(mapGroups());
+    if (!ensureMap()) { const c = $('#mapa-count'); if (c) c.textContent = 'El mapa no está disponible sin conexión.'; return; }
+    updateMapMarkers();
+  }
+  function paintMapaTools(groups) {
+    const t = $('#mapa-tools'); if (!t) return;
+    const cities = ['Todas'].concat(Array.from(new Set(groups.map((g) => g.ciudad).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+    if (cities.indexOf(state.mapCity) < 0) state.mapCity = 'Todas';
+    t.innerHTML = '<div class="tools">' +
+      '<div><label class="lab" for="mapa-city">Ciudad</label><select id="mapa-city">' + cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.mapCity ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>' +
+      '<div><label class="lab" for="mapa-diet-dd">Tipo de comida</label><details class="dd" id="mapa-diet-dd"><summary><span id="mapa-diet-sum">Todos</span></summary><div class="dd-body">' + DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.mapDiets || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
+      '</div>';
+    mapDietUI();
+  }
+  function mapDietUI() {
+    const sel = state.mapDiets || [];
+    const sum = $('#mapa-diet-sum'); if (sum) sum.textContent = sel.length ? sel.join(' · ') : 'Todos';
+    $$('#mapa-diet-dd input[type="checkbox"]').forEach((cb) => { cb.checked = sel.indexOf(cb.value) >= 0; });
+  }
+  function ensureMap() {
+    if (typeof L === 'undefined') return false;
+    if (!mapObj) {
+      mapObj = L.map('mapa-map', { scrollWheelZoom: false });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapObj);
+      mapLayer = L.layerGroup().addTo(mapObj);
+    }
+    setTimeout(() => { if (mapObj) mapObj.invalidateSize(); }, 60);
+    return true;
+  }
+  function mapPin(nota) {
+    const inner = nota == null
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
+      : '<b>' + esc(dec(nota)) + '</b>';
+    return L.divIcon({ className: 'map-pin-wrap', html: '<div class="map-dot">' + inner + '</div>', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] });
+  }
+  function mapPopup(g) {
+    const meta = [g.ciudad, g.cocina].filter(Boolean).join(' · ');
+    const diets = (g.dietas && g.dietas.length) ? '<div class="mpop-diets">' + g.dietas.map((d) => '<span class="pill">' + esc(d) + '</span>').join('') + '</div>' : '';
+    const vol = g.volveriamos ? ' · Volveríamos: ' + esc(g.volveriamos) : '';
+    const link = g.maps ? '<a class="btn pri mpop-btn" href="' + esc(g.maps) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : '';
+    return '<div class="mpop"><b class="mpop-name">' + esc(g.name) + '</b>' +
+      (meta ? '<div class="mpop-meta">' + esc(meta) + '</div>' : '') + diets +
+      '<div class="mpop-row">Nota media ' + (g.nota == null ? '—' : '<b>' + dec(g.nota) + '</b> / 5') + vol + '</div>' + link + '</div>';
+  }
+  function updateMapMarkers() {
+    const c = $('#mapa-count');
+    if (!mapObj || !mapLayer) return;
+    mapLayer.clearLayers();
+    const all = mapGroups();
+    const dietSel = state.mapDiets || [];
+    const groups = all.filter((g) => (state.mapCity === 'Todas' || g.ciudad === state.mapCity) && dietSel.every((d) => g.dietas.indexOf(d) >= 0));
+    const pts = [];
+    groups.forEach((g) => {
+      const mk = L.marker([g.lat, g.lng], { icon: mapPin(g.nota) });
+      mk.bindPopup(mapPopup(g));
+      mapLayer.addLayer(mk);
+      pts.push([g.lat, g.lng]);
+    });
+    if (c) c.textContent = !all.length
+      ? 'Todavía no hay visitas con ubicación. Guarda el enlace de Google Maps al añadir la visita.'
+      : groups.length ? groups.length + (groups.length === 1 ? ' sitio en el mapa' : ' sitios en el mapa')
+      : 'Ningún sitio con ubicación coincide con el filtro.';
+    if (pts.length === 1) mapObj.setView(pts[0], 15);
+    else if (pts.length > 1) mapObj.fitBounds(pts, { padding: [36, 36] });
+  }
+
   /* ---------- Detalle ---------- */
   function openDetail(id) {
     const v = state.visits.find((x) => x.id === id); if (!v) return;
@@ -581,12 +681,18 @@
       maps: f.maps.trim(), notas: f.notas.trim()
     };
     const btn = $('#f-go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Guardando…';
-    if (rec.maps) { try { const r = await api('resolveMaps', { url: rec.maps }); if (r && r.url) rec.maps = r.url; } catch (e) {} }
     api(state.editId ? 'update' : 'add', rec).then((j) => {
       const saved = normalizeRow(j.row || rec);
       if (state.editId) state.visits = state.visits.map((v) => v.id === saved.id ? saved : v);
       else state.visits.push(saved);
       saveCache();
+      if (/(goo\.gl|maps\.app\.goo\.gl)/.test(rec.maps || '')) {
+        api('resolveMaps', { url: rec.maps }).then((r) => {
+          const nu = safeUrl((r && r.url) || '');
+          const v = nu && nu !== rec.maps ? state.visits.find((x) => x.id === saved.id) : null;
+          if (v) { v.maps = nu; saveCache(); }
+        }).catch(() => {});
+      }
       const was = state.editId;
       state.editId = null; state.form = formDefaults();
       toast(was ? 'Cambios guardados' : 'Visita guardada');
@@ -665,6 +771,16 @@
       }
     });
     vis.addEventListener('click', (e) => { const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id); });
+
+    const mapa = $('#view-mapa');
+    mapa.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.id === 'mapa-city') { state.mapCity = t.value; updateMapMarkers(); return; }
+      if (t.type === 'checkbox' && t.closest('#mapa-diet-dd')) {
+        state.mapDiets = $$('#mapa-diet-dd input[type="checkbox"]:checked').map((x) => x.value);
+        mapDietUI(); updateMapMarkers();
+      }
+    });
 
     const dlg = $('#dlg');
     dlg.addEventListener('click', (e) => {

@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Nuestros restaurantes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="leaflet.css">
 <script>
 try {
   var t = localStorage.getItem('sitios_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -30,6 +31,7 @@ try {
       <a href="#resumen" data-view="resumen"><span data-i="chart"></span><span>Resumen</span></a>
       <a href="#visitas" data-view="visitas"><span data-i="list"></span><span>Visitas</span></a>
       <a href="#anadir" data-view="anadir"><span data-i="plus"></span><span>Añadir</span></a>
+      <a href="#mapa" data-view="mapa"><span data-i="map"></span><span>Mapa</span></a>
     </nav>
     <div class="actions">
       <span class="chip" id="status" hidden>Sin conexión</span>
@@ -44,6 +46,7 @@ try {
   <section id="view-resumen" aria-label="Resumen"></section>
   <section id="view-visitas" aria-label="Visitas" hidden></section>
   <section id="view-anadir" aria-label="Añadir visita" hidden></section>
+  <section id="view-mapa" aria-label="Mapa" hidden></section>
 </main>
 
 <dialog id="dlg" aria-label="Detalle de la visita"></dialog>
@@ -72,6 +75,7 @@ try {
   </div>
 </div>
 
+<script src="leaflet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
