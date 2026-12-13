@@ -30,7 +30,7 @@
 
   const state = {
     visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
-    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes', dietFilter: [], mapCity: 'Todas', mapDiets: []
+    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes', dietFilter: [], mapCity: 'Todas', mapDiets: [], mapFocus: 'Barcelona'
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -534,7 +534,10 @@
     const t = $('#mapa-tools'); if (!t) return;
     const cities = ['Todas'].concat(Array.from(new Set(groups.map((g) => g.ciudad).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
     if (cities.indexOf(state.mapCity) < 0) state.mapCity = 'Todas';
-    t.innerHTML = '<div class="tools">' +
+    if (cities.indexOf(state.mapFocus) < 0) state.mapFocus = 'Todas';
+    t.innerHTML = '<div class="map-focus"><label class="lab" for="mapa-focus">Centrar en</label><select id="mapa-focus">' +
+      cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.mapFocus ? ' selected' : '') + '>' + esc(c === 'Todas' ? 'Todos los sitios' : c) + '</option>').join('') +
+      '</select></div><div class="tools">' +
       '<div><label class="lab" for="mapa-city">Ciudad</label><select id="mapa-city">' + cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.mapCity ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>' +
       '<div><label class="lab" for="mapa-diet-dd">Tipo de comida</label><details class="dd" id="mapa-diet-dd"><summary><span id="mapa-diet-sum">Todos</span></summary><div class="dd-body">' + DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.mapDiets || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
       '</div>';
@@ -588,7 +591,15 @@
       ? 'Todavía no hay visitas con ubicación. Guarda el enlace de Google Maps al añadir la visita.'
       : groups.length ? groups.length + (groups.length === 1 ? ' sitio en el mapa' : ' sitios en el mapa')
       : 'Ningún sitio con ubicación coincide con el filtro.';
-    if (pts.length === 1) mapObj.setView(pts[0], 15);
+    const foc = state.mapFocus;
+    if (foc && foc !== 'Todas') {
+      const fpts = groups.filter((g) => norm(g.ciudad) === norm(foc)).map((g) => [g.lat, g.lng]);
+      if (fpts.length === 1) mapObj.setView(fpts[0], 14);
+      else if (fpts.length > 1) mapObj.fitBounds(fpts, { padding: [36, 36] });
+      else if (norm(foc) === 'barcelona') mapObj.setView([41.3874, 2.1686], 12);
+      else if (pts.length === 1) mapObj.setView(pts[0], 15);
+      else if (pts.length > 1) mapObj.fitBounds(pts, { padding: [36, 36] });
+    } else if (pts.length === 1) mapObj.setView(pts[0], 15);
     else if (pts.length > 1) mapObj.fitBounds(pts, { padding: [36, 36] });
   }
   function initDetailMap(v) {
@@ -826,6 +837,7 @@
     if (mapa) mapa.addEventListener('change', (e) => {
       const t = e.target;
       if (t.id === 'mapa-city') { state.mapCity = t.value; updateMapMarkers(); return; }
+      if (t.id === 'mapa-focus') { state.mapFocus = t.value; updateMapMarkers(); return; }
       if (t.type === 'checkbox' && t.closest('#mapa-diet-dd')) {
         state.mapDiets = $$('#mapa-diet-dd input[type="checkbox"]:checked').map((x) => x.value);
         mapDietUI(); updateMapMarkers();
