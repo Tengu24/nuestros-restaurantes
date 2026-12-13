@@ -30,6 +30,7 @@ a { color: var(--acc-text); }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .brand-logo { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--acc) 10%, var(--surface)); }
 .brand-logo svg { width: 17px; height: 17px; fill: none; stroke: var(--acc); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.brand-text { line-height: 1.15; }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .ib { background: none; border: none; color: var(--mut); width: 44px; height: 44px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .ib:hover { background: var(--surface2); color: var(--ink); }
@@ -162,6 +163,7 @@ input, select, textarea {
 }
 textarea { padding: 10px 12px; min-height: 84px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--mut); opacity: 0.8; }
+input[type="date"] { display: block; width: 100%; max-width: 100%; min-width: 0; }
 .seg { display: flex; gap: 6px; }
 .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 0.5px solid var(--line2); background: none; color: var(--mut); font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
 .seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
