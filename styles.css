@@ -245,3 +245,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .mpop-diets .pill { margin: 0; }
 .mpop-row { font-size: 13px; margin-bottom: 10px; }
 .mpop-btn { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; min-height: 40px; font-size: 14px; }
+.leaflet-container .leaflet-popup-content-wrapper { background: var(--surface); color: var(--ink); border-radius: 14px; border: 0.5px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.leaflet-container .leaflet-popup-tip { background: var(--surface); border: 0.5px solid var(--line); }
+.leaflet-container .leaflet-popup-content { margin: 12px 14px; font: inherit; line-height: 1.4; }
+.leaflet-container .leaflet-popup-close-button { color: var(--mut); font-size: 18px; padding: 8px 10px 0 0; }
+.leaflet-container .leaflet-control-attribution { font-size: 10px; background: rgba(255,255,255,.65) !important; color: var(--mut); }
+[data-theme="dark"] .leaflet-container .leaflet-control-attribution { background: rgba(20,20,20,.65) !important; }
+.leaflet-container .leaflet-control-zoom a { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.leaflet-container .leaflet-control-zoom a:hover { background: var(--surface2); }

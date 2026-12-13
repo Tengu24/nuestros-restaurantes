@@ -191,6 +191,7 @@
     b.firstElementChild.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
     b.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
     const li = $('#lg-theme-icon'); if (li) li.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
+    applyMapTiles();
   }
   function setSync(on) {
     $('#btn-sync').classList.toggle('spin', on);
@@ -462,7 +463,31 @@
   }
 
   /* ---------- Mapa ---------- */
-  let mapObj = null, mapLayer = null;
+  let mapObj = null, mapLayer = null, mapTiles = null, mapLoading = false; const mapWaiters = [];
+  const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+  function mapTileUrl() {
+    return document.documentElement.dataset.theme === 'dark'
+      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+  }
+  function applyMapTiles() {
+    if (!mapObj || typeof L === 'undefined') return;
+    if (mapTiles) mapObj.removeLayer(mapTiles);
+    mapTiles = L.tileLayer(mapTileUrl(), { maxZoom: 19, attribution: TILE_ATTR }).addTo(mapObj);
+  }
+  function loadLeaflet() {
+    if (typeof L !== 'undefined') return Promise.resolve(true);
+    if (mapLoading) return new Promise((res) => mapWaiters.push(res));
+    mapLoading = true;
+    if (!document.querySelector('link[href="leaflet.css"]')) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'leaflet.css'; document.head.appendChild(l);
+    }
+    const s = document.createElement('script'); s.src = 'leaflet.js';
+    s.onload = () => { mapLoading = false; mapWaiters.splice(0).forEach((f) => f(true)); };
+    s.onerror = () => { mapLoading = false; mapWaiters.splice(0).forEach((f) => f(false)); };
+    document.body.appendChild(s);
+    return new Promise((res) => mapWaiters.push(res));
+  }
   function mapGroups() {
     const m = new Map();
     state.visits.forEach((v) => {
@@ -492,7 +517,17 @@
       el.innerHTML = '<div id="mapa-tools"></div><p class="count" id="mapa-count"></p><div id="mapa-map" class="mapa-map"></div>';
     }
     paintMapaTools(mapGroups());
-    if (!ensureMap()) { const c = $('#mapa-count'); if (c) c.textContent = 'El mapa no está disponible sin conexión.'; return; }
+    const cnt = $('#mapa-count');
+    if (typeof L === 'undefined') {
+      if (cnt) cnt.textContent = 'Cargando mapa…';
+      loadLeaflet().then((ok) => {
+        if (state.view !== 'mapa') return;
+        if (!ok) { if (cnt) cnt.textContent = 'El mapa no está disponible sin conexión.'; return; }
+        renderMapa();
+      });
+      return;
+    }
+    if (!ensureMap()) { if (cnt) cnt.textContent = 'El mapa no está disponible sin conexión.'; return; }
     updateMapMarkers();
   }
   function paintMapaTools(groups) {
@@ -514,7 +549,7 @@
     if (typeof L === 'undefined') return false;
     if (!mapObj) {
       mapObj = L.map('mapa-map', { scrollWheelZoom: false });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(mapObj);
+      applyMapTiles();
       mapLayer = L.layerGroup().addTo(mapObj);
     }
     setTimeout(() => { if (mapObj) mapObj.invalidateSize(); }, 60);
@@ -850,6 +885,7 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     route();
+    setTimeout(loadLeaflet, 1500);
     if (!read(K.key)) showLogin(); else load();
   }
   boot();
