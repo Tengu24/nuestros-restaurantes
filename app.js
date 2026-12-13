@@ -761,7 +761,9 @@
     const fixNav = () => {
       const nav = $('.nav'); const vv = window.visualViewport;
       if (!nav || !vv) return;
-      nav.style.bottom = (window.innerHeight - vv.offsetTop - vv.height) + 'px';
+      const kb = (window.innerHeight - vv.offsetTop - vv.height) > 120;
+      nav.style.display = kb ? 'none' : '';
+      nav.style.bottom = kb ? '' : (window.innerHeight - vv.offsetTop - vv.height) + 'px';
     };
     if (window.visualViewport) { window.visualViewport.addEventListener('resize', fixNav); window.visualViewport.addEventListener('scroll', fixNav); }
     window.addEventListener('resize', fixNav); window.addEventListener('orientationchange', fixNav); fixNav();
