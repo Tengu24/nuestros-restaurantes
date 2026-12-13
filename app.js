@@ -479,14 +479,18 @@
     const box = paint(maps, embed);
     if (maps && !embed && /(goo\.gl|maps\.app\.goo\.gl)/.test(maps)) {
       if (box) box.innerHTML = '<p class="note">Resolviendo mapa…</p>';
+      let done = false;
+      const finish = (html) => { if (done || !box) return; done = true; box.innerHTML = html || ''; };
+      const failBox = '<p class="note">No se pudo cargar el mapa</p>';
       api('resolveMaps', { url: maps }).then((r) => {
         const nu = safeUrl((r && r.url) || '');
-        if (!nu || nu === maps) { if (box) box.innerHTML = ''; return; }
+        if (!nu || nu === maps) { finish(failBox); return; }
         v.maps = nu; saveCache();
         const em2 = mapsEmbed(nu);
-        if (em2 && box) box.innerHTML = '<div class="dl-map"><iframe src="' + esc(em2) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>';
         const a = $('#dlg .dl-maplink a'); if (a) a.setAttribute('href', nu);
-      }).catch(() => { if (box) box.innerHTML = ''; });
+        finish(em2 ? '<div class="dl-map"><iframe src="' + esc(em2) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : failBox);
+      }).catch(() => finish(failBox));
+      setTimeout(() => finish(failBox), 15000);
     }
   }
 
