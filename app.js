@@ -186,7 +186,7 @@
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
     store(K.theme, t);
-    const m = $('#metatheme'); if (m) m.content = t === 'dark' ? '#192224' : '#F0F4F4';
+    const m = $('#metatheme'); if (m) m.content = t === 'dark' ? '#121212' : '#fbfaf7';
     const b = $('#btn-theme');
     b.firstElementChild.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
     b.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
@@ -557,7 +557,7 @@
   }
   function mapPin(nota) {
     const inner = nota == null
-      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
       : '<b>' + esc(dec(nota)) + '</b>';
     return L.divIcon({ className: 'map-pin-wrap', html: '<div class="map-dot">' + inner + '</div>', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] });
   }

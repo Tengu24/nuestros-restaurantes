@@ -1,13 +1,13 @@
 :root {
-  --bg: #F0F4F4; --surface: #FFFFFF; --surface2: #E3EBEB;
-  --ink: #1B282A; --mut: #5C6F72; --line: #D7E1E2; --line2: #C9D8DA;
-  --acc: #2D6F79; --acc-text: #23565E; --accbg: #DCECEE; --danger: #B4433C;
+  --bg: #f6f4f0; --surface: #ffffff; --surface2: #efede8;
+  --ink: #292725; --mut: #89837c; --line: #e9e6e0; --line2: #d8d4cb;
+  --acc: #c65d3b; --acc-text: #a8481f; --accbg: #f8e9e3; --danger: #b43e35;
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #192224; --surface: #222E30; --surface2: #2A3A3C;
-  --ink: #EBF1F2; --mut: #93A6A9; --line: #344447; --line2: #42565B;
-  --acc: #7CC2CC; --acc-text: #A8D7DE; --accbg: #263E42; --danger: #EF8177;
+  --bg: #171716; --surface: #242321; --surface2: #302e2a;
+  --ink: #f2f0eb; --mut: #aaa39a; --line: #393733; --line2: #4a4843;
+  --acc: #d77958; --acc-text: #f0a37f; --accbg: #33231d; --danger: #ef8177;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -221,7 +221,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .eye-button { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--mut); padding: 8px; display: grid; place-items: center; cursor: pointer; }
 .login-card .err { text-align: left; }
 .login-card .btn { width: 100%; margin-top: 17px; }
-.login-card .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+.login-card .btn.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
 .tiny-note { font-size: 12px; color: var(--mut); margin: 21px 0 0; }
 .login-footer { font-size: 12px; color: var(--mut); margin: 22px 0 0; text-align: center; }
 
@@ -236,7 +236,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .mapa-map { position: relative; z-index: 0; height: min(68vh, 560px); min-height: 360px; border-radius: 14px; overflow: hidden; background: var(--surface2); border: 0.5px solid var(--line); }
 .leaflet-container { font: inherit; background: var(--surface2); }
 .map-pin-wrap { background: none; border: none; }
-.map-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--acc); color: var(--bg); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.map-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--acc); color: #fff; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .map-dot b { font-weight: 700; }
 .map-dot svg { display: block; }
 .mpop { min-width: 170px; }
