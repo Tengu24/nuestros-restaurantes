@@ -1,14 +1,16 @@
 (function () {
   'use strict';
 
-  const API_URL = "https://nuestros-restaurantes-api.sumideco-8-8e6.workers.dev/";
-  const K = { key: 'sitios_password', cache: 'sitios_cache', theme: 'sitios_theme', city: '' };
+  const API_BASE = (typeof API_URL !== 'undefined' && API_URL) ? API_URL : '';
+  const K = { key: 'sitios_password', cache: 'sitios_cache', theme: 'sitios_theme', city: '', cocinas: 'sitios_cocinas', favs: 'sitios_favs' };
   const TIPOS = ['Restaurante', 'Bar', 'Cafetería', 'Heladería', 'Coctelería', 'Buffet'];
-  const COCINAS = ['Española', 'Japonesa', 'Italiana', 'Hamburguesa', 'Pizza', 'India', 'Kebab', 'Mexicana', 'Otra'];
+  const COCINAS = ['Española', 'Italiana', 'Japonesa', 'Mexicana', 'China', 'India', 'Tailandesa', 'Coreana', 'Vietnamita', 'Griega', 'Libanesa/Árabe', 'Francesa', 'Mediterránea', 'Peruana', 'Hamburguesa', 'Pizza', 'Kebab', 'Tapas'];
   const VOLS = ['Sí', 'Tal vez', 'No'];
   const MOMENTOS = ['Desayuno', 'Brunch', 'Comida', 'Merienda', 'Cena', 'Copas'];
   const SERVICIOS = ['En local', 'A domicilio', 'Para recoger'];
   const DIETAS = ['Vegano', 'Vegetariano', 'Sin gluten', 'Omnívoro'];
+  const MAPA_DIETAS = DIETAS.slice();
+  const PERSONAS = (typeof PERSONAS_NOMBRES !== 'undefined' && Array.isArray(PERSONAS_NOMBRES) && PERSONAS_NOMBRES.length) ? PERSONAS_NOMBRES : ['Ana', 'Paola'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const VIEWS = ['resumen', 'visitas', 'anadir', 'mapa'];
 
@@ -25,12 +27,25 @@
     eyeOff: '<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.7-.5"/>',
     note: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
-    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>'
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    cam: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    bag: '<path d="M5.5 8h13l-1.1 12.2a1.5 1.5 0 0 1-1.5 1.3H8.1a1.5 1.5 0 0 1-1.5-1.3L5.5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+    star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+    tag: '<path d="M12.6 2.6 21 11a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+    coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.7c-.8-1-2-1.5-3.5-1.5-2 0-3.5 1-3.5 2.3 0 3 7 1.6 7 4.5 0 1.4-1.6 2.5-3.5 2.5-1.5 0-2.7-.5-3.5-1.5"/>',
+    heart: '<path d="M19.5 13.6C21 12.2 22 10.6 22 8.9A5.4 5.4 0 0 0 16.6 3.5c-1.7 0-3.3.9-4.6 2.6-1.3-1.7-2.9-2.6-4.6-2.6A5.4 5.4 0 0 0 2 8.9c0 1.7 1 3.3 2.5 4.7l7 6.6 7-6.6z"/>',
+    leaf: '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z"/><path d="M5 19c3-5 7-9 11-11"/>',
+    flame: '<path d="M12 22c4.4 0 7-2.8 7-6.7 0-2.8-1.6-5-3.2-7C14.3 6.2 13 4.3 13 2c-3.5 2-5.5 5-5.5 8.3 0 0-1.8-1-1.8-3.3C4.2 8.6 3 11 3 13.3 3 19.2 7.6 22 12 22z"/>',
+    plate: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    store: '<path d="M4 10v10h16V10"/><path d="M3.5 6.5 5 10h14l1.5-3.5"/><path d="M3.5 6.5a2.8 2.8 0 0 1 5.5 0 2.8 2.8 0 0 1 6 0 2.8 2.8 0 0 1 5.5 0"/><path d="M9.5 20v-5h5v5"/>'
   };
 
   const state = {
-    visits: [], view: 'resumen', city: 'Todas', q: '', sort: 'fecha',
-    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes', dietFilter: [], mapCity: 'Barcelona', mapDiets: []
+    visits: [], view: 'resumen', q: '', sort: 'fecha',
+    editId: null, form: null, loading: false, offline: false, gastoView: 'mes', visitasView: 'mes',
+    listTab: 'visitas', fCity: 'Todas', fCocina: 'Todas', fDietas: [], favOnly: false, favs: {}, mapCity: 'Barcelona', mapDiets: []
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -58,6 +73,7 @@
   function icon(n) {
     return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
   }
+  function lic(t, ic) { return '<i class="dt-ic">' + icon(ic) + '</i>' + t; }
   function avg(arr) {
     const a = arr.filter((x) => typeof x === 'number' && isFinite(x));
     return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -109,15 +125,38 @@
     arr.forEach((s) => { const hit = DIETAS.find((d) => norm(d) === norm(s)); if (hit && out.indexOf(hit) < 0) out.push(hit); });
     return out;
   }
+  function customCocinas() { try { return JSON.parse(read(K.cocinas) || '[]'); } catch (e) { return []; } }
+  function cocinaOptions() {
+    const counts = {};
+    state.visits.forEach((v) => { const c = String(v.cocina || '').trim(); if (c && c !== 'Otra') counts[c] = (counts[c] || 0) + 1; });
+    const seen = {};
+    COCINAS.forEach((c) => { seen[c] = 1; });
+    const extra = {};
+    customCocinas().concat(state.visits.map((v) => v.cocina)).forEach((c) => {
+      c = String(c || '').trim();
+      if (c && c !== 'Otra' && !seen[c] && COCINAS.indexOf(c) < 0) extra[c] = 1;
+    });
+    return COCINAS.concat(Object.keys(extra).sort((a, b) => a.localeCompare(b)))
+      .map((c, i) => ({ c: c, i: i }))
+      .sort((a, b) => {
+        const d = (counts[b.c] || 0) - (counts[a.c] || 0);
+        if (d) return d;
+        const ai = COCINAS.indexOf(a.c), bi = COCINAS.indexOf(b.c);
+        if (ai >= 0 && bi >= 0) return ai - bi;
+        if (ai >= 0) return -1;
+        if (bi >= 0) return 1;
+        return a.c.localeCompare(b.c);
+      }).map((x) => x.c);
+  }
+  function saveCustomCocina(c) {
+    c = String(c || '').trim();
+    if (!c || COCINAS.indexOf(c) >= 0) return;
+    const l = customCocinas();
+    if (l.indexOf(c) < 0) { l.push(c); store(K.cocinas, JSON.stringify(l)); }
+  }
   function visitNota(v) {
-    const c = v.comida || null, e = v.experiencia || null, q = v.calidad || null;
-    if (v.servicio === 'A domicilio' || v.servicio === 'Para recoger') {
-      if (c == null || q == null) return null;
-      const a = [c, q]; if (e != null) a.push(e);
-      return Math.round(avg(a) * 100) / 100;
-    }
-    if (c == null || e == null || q == null) return null;
-    return Math.round(avg([c, e, q]) * 100) / 100;
+    const a = [v.comida, v.experiencia, v.calidad].filter((x) => typeof x === 'number' && isFinite(x) && x > 0);
+    return a.length ? Math.round(avg(a) * 10) / 10 : null;
   }
   function normalizeRow(r) {
     const v = {
@@ -135,6 +174,8 @@
       volveriamos: String(r.volveriamos || '').trim(),
       maps: String(r.maps || '').trim(),
       notas: String(r.notas || '').trim(),
+      platoAna: String(r.platoAna || '').trim(), platoPaola: String(r.platoPaola || '').trim(),
+      fotos: (Array.isArray(r.fotos) ? r.fotos : []).map((p) => ({ id: String((p && p.id) || ''), pie: String((p && p.pie) || ''), orden: num((p && p.orden) || 0) })).filter((p) => p.id),
       lat: num(r.lat), lng: num(r.lng)
     };
     v.nota = visitNota(v);
@@ -142,28 +183,43 @@
   }
   function saveCache() { store(K.cache, JSON.stringify(state.visits)); }
   function readCache() { try { return JSON.parse(read(K.cache) || '[]'); } catch (e) { return []; } }
+  function readFavs() { try { return JSON.parse(read(K.favs) || '{}'); } catch (e) { return {}; } }
+  function saveFavs() { store(K.favs, JSON.stringify(state.favs)); }
+  function favKey(name, ciudad) { return norm(name) + '|' + norm(ciudad); }
+  function applyList(j) {
+    state.visits = (j.rows || []).map(normalizeRow).filter((v) => v.restaurante);
+    state.favs = {};
+    (j.favs || []).forEach((k) => { state.favs[k] = 1; });
+    saveFavs();
+  }
+  function toggleFav(key, nombre, ciudad) {
+    const on = !state.favs[key];
+    if (on) state.favs[key] = 1; else delete state.favs[key];
+    saveFavs(); renderAll();
+    api('fav', { key: key, nombre: nombre, ciudad: ciudad, on: on }).catch((err) => {
+      if (on) delete state.favs[key]; else state.favs[key] = 1;
+      saveFavs(); renderAll(); toast(errMsg(err));
+    });
+  }
 
   function api(action, data) {
     data = data || {};
     const password = read(K.key) || '';
     const fail = (msg, code) => { const e = new Error(msg || 'server'); e.code = code || (msg && /contraseña/i.test(msg) ? 'auth' : 'server'); return Promise.reject(e); };
     if (!password) return fail('auth', 'auth');
-    if (action === 'list') {
-      const url = new URL(API_URL);
-      url.searchParams.set('action', 'list');
-      url.searchParams.set('password', password);
-      return fetch(url.toString(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
-        if (!j || !j.ok) return fail((j && j.error) || 'server');
-        return { ok: true, rows: (j.visits || []).map(normalizeRow) };
-      }).catch((e) => { if (e instanceof TypeError) throw e; return fail(e.message, e.code); });
-    }
     const payload = { action: action, password: password };
     if (action === 'add' || action === 'update') payload.visit = data;
     else if (action === 'delete') payload.id = data.id;
     else if (action === 'resolveMaps') payload.url = data.url;
-    return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+    else if (action === 'uploadPhoto') { payload.visitId = data.visitId; payload.pie = data.pie || ''; payload.orden = data.orden; payload.file = data.file; payload.thumb = data.thumb; }
+    else if (action === 'updatePhoto') { payload.id = data.id; payload.pie = data.pie; payload.orden = data.orden; }
+    else if (action === 'deletePhoto') payload.id = data.id;
+    else if (action === 'photo') { payload.id = data.id; payload.size = data.size; }
+    else if (action === 'fav') { payload.key = data.key; payload.nombre = data.nombre; payload.ciudad = data.ciudad; payload.on = data.on; }
+    return fetch(API_BASE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
       .then((r) => r.json()).then((j) => {
         if (!j || !j.ok) return fail((j && j.error) || 'server');
+        if (action === 'list') return { ok: true, rows: (j.visits || []).map(normalizeRow), favs: j.favs || [] };
         if (action === 'resolveMaps') return { ok: true, url: j.url || data.url };
         if (action === 'add' || action === 'update') { const row = Object.assign({}, data, { id: j.id || data.id }); return { ok: true, row: normalizeRow(row) }; }
         return j;
@@ -186,7 +242,7 @@
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
     store(K.theme, t);
-    const m = $('#metatheme'); if (m) m.content = t === 'dark' ? '#121212' : '#fbfaf7';
+    const m = $('#metatheme'); if (m) m.content = t === 'dark' ? '#1f1c18' : '#f1ede6';
     const b = $('#btn-theme');
     b.firstElementChild.innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
     b.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
@@ -204,8 +260,8 @@
     if (state.loading) return Promise.resolve();
     state.loading = true; setSync(true);
     return api('list').then((j) => {
-      state.visits = (j.rows || []).map(normalizeRow).filter((v) => v.restaurante);
-      state.offline = false; lastLoad = Date.now(); saveCache(); renderAll();
+      applyList(j);
+      saveCache(); state.offline = false; lastLoad = Date.now(); renderAll();
       if (manual) toast('Datos actualizados');
     }).catch((e) => {
       if (e.code === 'auth') { logout(); showLogin('Contraseña incorrecta. Vuelve a escribirla.'); return; }
@@ -220,7 +276,7 @@
     if (msg) { er.textContent = msg; er.hidden = false; } else { er.hidden = true; }
     setTimeout(() => $('#lg-pass').focus(), 30);
   }
-  function logout() { store(K.key, null); state.visits = []; store(K.cache, null); renderAll(); }
+  function logout() { store(K.key, null); state.visits = []; state.favs = {}; store(K.cache, null); store(K.favs, null); renderAll(); }
 
   /* ---------- Navegación ---------- */
   function go(view) {
@@ -311,7 +367,7 @@
     const notaMedia = avg(V.map((v) => v.nota));
     const gastoTotal = sum(V.map((v) => v.gasto));
     const conGasto = V.filter((v) => v.gasto != null);
-    const gastoPersona = conGasto.length ? gastoTotal / 2 : null;
+    const gastoPersona = conGasto.length ? gastoTotal / PERSONAS.length : null;
     const gastoComida = conGasto.length ? gastoTotal / conGasto.length : null;
     const resp = V.filter((v) => VOLS.indexOf(v.volveriamos) >= 0);
     const si = resp.filter((v) => v.volveriamos === 'Sí').length;
@@ -423,43 +479,258 @@
       return;
     }
     const cities = ['Todas'].concat(Array.from(new Set(V.map((v) => v.ciudad).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
-    if (cities.indexOf(state.city) < 0) state.city = 'Todas';
-    el.innerHTML = '<div class="tools">' +
-      '<div><label class="lab" for="q">Buscar</label><input id="q" type="search" placeholder="Nombre, ciudad o cocina" value="' + esc(state.q) + '"></div>' +
-      '<div><label class="lab" for="sort">Ordenar por</label><select id="sort"><option value="fecha">Fecha</option><option value="nota">Nota</option><option value="gasto">Gasto</option></select></div>' +
-      '<div><label class="lab" for="city">Ciudad</label><select id="city">' + cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.city ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>' +
-      '<div><label class="lab" for="diet-dd">Tipo de comida</label><details class="dd" id="diet-dd"><summary><span id="diet-sum">Todos</span></summary><div class="dd-body">' + DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.dietFilter || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
-      '</div><p class="count" id="count"></p><div id="rows"></div>';
+    const cocinas = ['Todas'].concat(Array.from(new Set(V.map((v) => v.cocina).filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+    if (cities.indexOf(state.fCity) < 0) state.fCity = 'Todas';
+    if (cocinas.indexOf(state.fCocina) < 0) state.fCocina = 'Todas';
+    const nFilt = (state.fCity !== 'Todas' ? 1 : 0) + (state.fCocina !== 'Todas' ? 1 : 0) + state.fDietas.length + (state.favOnly ? 1 : 0);
+    const chip = (f, v, on, label) => '<button type="button" class="fchip' + (on ? ' on' : '') + '" data-f="' + f + '" data-v="' + esc(v) + '">' + esc(label) + '</button>';
+    el.innerHTML = '<div class="vtop">' +
+      '<div class="seg card-seg ltabs" data-active="' + state.listTab + '">' +
+      '<button type="button" role="radio" aria-checked="' + (state.listTab === 'visitas') + '" data-ltab="visitas">Visitas</button>' +
+      '<button type="button" role="radio" aria-checked="' + (state.listTab === 'lugares') + '" data-ltab="lugares">Lugares</button></div>' +
+      '<input id="q" type="search" placeholder="Buscar por nombre" value="' + esc(state.q) + '">' +
+      '<select id="sort" aria-label="Ordenar por">' +
+        '<option value="fecha">Más reciente</option><option value="nota">Mejor nota</option><option value="gasto">Gasto</option><option value="fav">Favoritos</option></select>' +
+      '<button type="button" class="btn flt-toggle" id="flt-toggle" aria-expanded="false">Filtros<span class="flt-n" id="flt-n"' + (nFilt ? '' : ' hidden') + '>' + nFilt + '</span></button>' +
+      '</div>' +
+      '<div class="flt-panel" id="flt-panel" hidden>' +
+      '<div class="fgroup"><div class="flabel">Favoritos</div><div class="fchips">' +
+        chip('fav', '1', state.favOnly, 'Solo favoritos') + '</div></div>' +
+      '<div class="fgroup"><div class="flabel">Ciudad</div><div class="fchips">' +
+        chip('city', 'Todas', state.fCity === 'Todas', 'Todas') + cities.slice(1).map((c) => chip('city', c, state.fCity === c, c)).join('') + '</div></div>' +
+      '<div class="fgroup"><div class="flabel">Cocina</div><div class="fchips">' +
+        chip('cocina', 'Todas', state.fCocina === 'Todas', 'Todas') + cocinas.slice(1).map((c) => chip('cocina', c, state.fCocina === c, c)).join('') + '</div></div>' +
+      '<div class="fgroup flt-last"><div class="flabel">Tipo de comida</div><div class="fchips">' +
+        DIETAS.map((d) => chip('diet', d, state.fDietas.indexOf(d) >= 0, d)).join('') + '</div></div>' +
+      '</div>' +
+      '<p class="count"><span id="count"></span>' + (nFilt ? '<button type="button" class="fclear" id="flt-clear">Limpiar</button>' : '') + '</p>' +
+      '<div id="rows"></div>';
     $('#sort').value = state.sort;
-    updateDietUI();
-    renderRows();
+    if (state.listTab === 'lugares') renderLugares(); else renderRows();
   }
-  function updateDietUI() {
-    const sel = state.dietFilter || [];
-    const sum = $('#diet-sum'); if (sum) sum.textContent = sel.length ? sel.join(' · ') : 'Todos';
-    $$('#diet-dd input[type="checkbox"]').forEach((cb) => { cb.checked = sel.indexOf(cb.value) >= 0; });
+  function visitPasses(v) {
+    return (state.fCity === 'Todas' || v.ciudad === state.fCity) &&
+      (state.fCocina === 'Todas' || v.cocina === state.fCocina) &&
+      (!state.favOnly || state.favs[favKey(v.restaurante, v.ciudad)]) &&
+      state.fDietas.every((d) => (v.dietas || []).indexOf(d) >= 0);
   }
-  function visitMeta(v) {
-    return esc([fdate(v.fecha), v.ciudad, v.cocina, v.momento, v.servicio].filter(Boolean).join(' · ') + ((v.dietas && v.dietas.length) ? ' · Tipo de comida: ' + v.dietas.join(' · ') : ''));
+  function syncFilters() {
+    $$('.fchip[data-f="city"]').forEach((b) => b.classList.toggle('on', b.dataset.v === state.fCity));
+    $$('.fchip[data-f="cocina"]').forEach((b) => b.classList.toggle('on', b.dataset.v === state.fCocina));
+    $$('.fchip[data-f="diet"]').forEach((b) => b.classList.toggle('on', state.fDietas.indexOf(b.dataset.v) >= 0));
+    $$('.fchip[data-f="fav"]').forEach((b) => b.classList.toggle('on', state.favOnly));
+    const n = (state.fCity !== 'Todas' ? 1 : 0) + (state.fCocina !== 'Todas' ? 1 : 0) + state.fDietas.length + (state.favOnly ? 1 : 0);
+    const nb = $('#flt-n'); if (nb) { nb.hidden = !n; nb.textContent = n; }
+    let cl = $('#flt-clear');
+    if (n && !cl) { cl = document.createElement('button'); cl.type = 'button'; cl.className = 'fclear'; cl.id = 'flt-clear'; cl.textContent = 'Limpiar'; const c = $('#count'); if (c && c.parentElement) c.parentElement.appendChild(cl); }
+    if (cl) cl.hidden = !n;
+    if (state.listTab === 'lugares') renderLugares(); else renderRows();
+  }
+  function loadThumbs() {
+    $$('#rows img[data-pt]').forEach((img) => {
+      photoObjectUrl(img.dataset.pt, 'thumb').then((u) => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
+    });
+  }
+  function visitCard(v) {
+    const nf = (v.fotos || []).length;
+    const ics = [];
+    if (state.favs[favKey(v.restaurante, v.ciudad)]) ics.push('<i class="fav-ic" title="Favorito">' + icon('heart') + '</i>');
+    if (v.nota != null) ics.push('<i title="Nota ' + esc(dec(v.nota)) + '">' + icon('star') + '</i>');
+    if (v.momento) ics.push('<i title="' + esc(v.momento) + '">' + icon('clock') + '</i>');
+    if (v.servicio) ics.push('<i title="' + esc(v.servicio) + '">' + icon('bag') + '</i>');
+    if (nf) ics.push('<i title="' + nf + (nf === 1 ? ' foto' : ' fotos') + '">' + icon('cam') + '<b>' + nf + '</b></i>');
+    if (v.maps || (v.lat != null && v.lng != null)) ics.push('<i title="' + esc(v.ciudad || 'Ubicación') + '">' + icon('pin') + '</i>');
+    if (v.notas) ics.push('<i title="Notas">' + icon('note') + '</i>');
+    return '<button type="button" class="vrow" data-id="' + esc(v.id) + '">' +
+      '<span class="v-main">' +
+      '<span class="v-name">' + esc(v.restaurante) + '</span>' +
+      '<span class="v-sub">' + esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) +
+      (ics.length ? ' <span class="v-ics">' + ics.join('') + '</span>' : '') + '</span>' +
+      '</span>' +
+      '<span class="v-side"><b class="v-nota">' + (v.nota == null ? '—' : dec(v.nota)) + '</b>' +
+      '<span class="v-sub2">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></span></button>';
   }
   function renderRows() {
     const q = norm(state.q);
-    const dietSel = state.dietFilter || [];
-    let list = state.visits.filter((v) => (state.city === 'Todas' || v.ciudad === state.city) &&
-      dietSel.every((d) => (v.dietas || []).indexOf(d) >= 0) &&
-      (!q || norm(v.restaurante + ' ' + v.ciudad + ' ' + v.cocina + ' ' + v.tipo + ' ' + (v.dietas || []).join(' ')).indexOf(q) >= 0));
+    let list = state.visits.filter((v) => visitPasses(v) &&
+      (!q || norm(v.restaurante + ' ' + v.ciudad + ' ' + v.cocina + ' ' + v.tipo).indexOf(q) >= 0));
     const by = state.sort;
-    list = list.slice().sort((a, b) => by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gasto || 0) - (a.gasto || 0) : b.fecha.localeCompare(a.fecha));
+    list = list.slice().sort((a, b) => {
+      if (by === 'fav') {
+        const fa = state.favs[favKey(a.restaurante, a.ciudad)] ? 1 : 0, fb = state.favs[favKey(b.restaurante, b.ciudad)] ? 1 : 0;
+        return fb - fa || b.fecha.localeCompare(a.fecha);
+      }
+      return by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gasto || 0) - (a.gasto || 0) : b.fecha.localeCompare(a.fecha);
+    });
     $('#count').textContent = list.length + (list.length === 1 ? ' visita' : ' visitas');
-    $('#rows').innerHTML = list.length ? list.map((v) =>
-      '<button type="button" class="vrow" data-id="' + esc(v.id) + '"><div class="v-main"><div class="nm">' + esc(v.restaurante) + '</div></div>' +
-      '<div class="v-score"><span class="nt"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>' + (v.nota == null ? '—' : dec(v.nota)) + '</span><span class="nt-l">Nota</span></div>' +
-      '<div class="v-meta"><div class="mt">' + visitMeta(v) +
-      (v.notas ? ' <span class="mt-i">' + icon('note') + 'con nota</span>' : '') +
-      (v.maps ? ' <span class="mt-i">' + icon('pin') + 'con ubicación</span>' : '') + '</div></div>' +
-      '<div class="v-gasto"><span class="gs">' + (v.gasto == null ? '' : eur(v.gasto)) + '</span></div>' +
-      (v.volveriamos ? '<span class="pill v-pill' + (v.volveriamos === 'Sí' ? ' si' : '') + '">Volveríamos: ' + esc(v.volveriamos) + '</span>' : '<span class="v-pill" hidden></span>') + '</button>'
-    ).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
+    $('#rows').innerHTML = list.length ? list.map((v) => visitCard(v)).join('') : '<p class="note">Ninguna visita coincide con el filtro.</p>';
+    loadThumbs();
+  }
+
+  /* ---------- Lugares ---------- */
+  function placeGroups() {
+    const m = new Map();
+    state.visits.filter(visitPasses).forEach((v) => {
+      const k = norm(v.restaurante) + '|' + norm(v.ciudad);
+      let g = m.get(k);
+      if (!g) { g = { key: k, visits: [], dietas: {}, notas: [], gastos: [] }; m.set(k, g); }
+      g.visits.push(v);
+      (v.dietas || []).forEach((d) => { g.dietas[d] = 1; });
+      if (v.nota != null) g.notas.push(v.nota);
+      if (v.gasto != null) g.gastos.push(v.gasto);
+    });
+    const out = [];
+    m.forEach((g) => {
+      g.visits.sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const last = g.visits[0];
+      let thumb = null;
+      for (const v of g.visits) { const f = sortedFotos(v)[0]; if (f) { thumb = f.id; break; } }
+      out.push({
+        key: g.key, name: last.restaurante, ciudad: last.ciudad, cocina: last.cocina, tipo: last.tipo,
+        dietas: Object.keys(g.dietas), nota: avg(g.notas), n: g.visits.length, lastFecha: last.fecha,
+        gastoMedio: g.gastos.length ? sum(g.gastos) / g.gastos.length : null,
+        volveriamos: last.volveriamos, visits: g.visits, thumb: thumb
+      });
+    });
+    return out;
+  }
+  function placeCard(g) {
+    const thumb = g.thumb ? '<img data-pt="' + esc(g.thumb) + '" alt="">' : '<span class="v-thumb-ph">' + icon('map') + '</span>';
+    const tags = g.dietas.map((d) => '<span class="pill v-tag">' + esc(d) + '</span>').join('');
+    return '<button type="button" class="vrow prow" data-place="' + esc(g.key) + '">' +
+      '<span class="v-thumb">' + thumb + '</span>' +
+      '<span class="v-main">' +
+      '<span class="v-name">' + esc(g.name) + (state.favs[g.key] ? ' <i class="fav-ic" title="Favorito">' + icon('heart') + '</i>' : '') + '</span>' +
+      '<span class="v-sub">' + esc([g.ciudad, g.cocina].filter(Boolean).join(' · ')) + '</span>' +
+      (tags ? '<span class="v-tags">' + tags + '</span>' : '') +
+      '</span>' +
+      '<span class="v-side"><b class="v-nota">' + (g.nota == null ? '—' : dec(g.nota)) + '</b>' +
+      '<span class="v-sub2">' + g.n + (g.n === 1 ? ' visita' : ' visitas') + '</span>' +
+      '<span class="v-sub2">última ' + esc(fdate(g.lastFecha)) + '</span></span></button>';
+  }
+  function renderLugares() {
+    const q = norm(state.q);
+    let list = placeGroups().filter((g) => !q || norm(g.name + ' ' + g.ciudad + ' ' + g.cocina + ' ' + g.dietas.join(' ')).indexOf(q) >= 0);
+    const by = state.sort;
+    list = list.slice().sort((a, b) => {
+      if (by === 'fav') {
+        const fa = state.favs[a.key] ? 1 : 0, fb = state.favs[b.key] ? 1 : 0;
+        return fb - fa || b.lastFecha.localeCompare(a.lastFecha);
+      }
+      return by === 'nota' ? (b.nota || 0) - (a.nota || 0) : by === 'gasto' ? (b.gastoMedio || 0) - (a.gastoMedio || 0) : b.lastFecha.localeCompare(a.lastFecha);
+    });
+    $('#count').textContent = list.length + (list.length === 1 ? ' lugar' : ' lugares');
+    $('#rows').innerHTML = list.length ? list.map((g) => placeCard(g)).join('') : '<p class="note">Ningún lugar coincide con el filtro.</p>';
+    loadThumbs();
+  }
+  let placeCtx = null;
+  function placeForm(g) {
+    const lv = g.visits[0], f = formDefaults();
+    f.restaurante = lv.restaurante; f.ciudad = lv.ciudad || ''; f.tipo = lv.tipo || 'Restaurante';
+    f.cocina = lv.cocina || 'Española'; f.maps = lv.maps || '';
+    f.momento = lv.momento || ''; f.servicio = servicioValue(lv.servicio) || 'En local';
+    f.dietas = Object.keys(g.dietas).filter((d) => DIETAS.indexOf(d) >= 0);
+    return f;
+  }
+  function histVisit(v) {
+    const plats = [];
+    if (v.platoAna) plats.push('<b>' + esc(PERSONAS[0] || 'Ana') + ':</b> ' + esc(v.platoAna));
+    if (v.platoPaola) plats.push('<b>' + esc(PERSONAS[1] || 'Paola') + ':</b> ' + esc(v.platoPaola));
+    let body = '';
+    if (plats.length) body += plats.join('<br>');
+    if (v.notas) body += (plats.length ? '<br>' : '') + esc(v.notas);
+    const head = [fdate(v.fecha), v.momento, v.servicio, v.nota == null ? '' : dec(v.nota), v.gasto == null ? '' : eur(v.gasto)].filter(Boolean).join(' · ');
+    const fotos = sortedFotos(v);
+    return '<div class="vt">' +
+      '<div class="vt-head"><h4>' + esc(head) + '</h4><button class="btn vt-edit" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button></div>' +
+      (v.volveriamos ? '<p class="vt-vw">Volveríamos: ' + esc(v.volveriamos) + '</p>' : '') +
+      (body ? '<p>' + body + '</p>' : '') +
+      (fotos.length ? '<div class="ph-grid vt-photos">' + fotos.map((p) => histPhoto(v, p)).join('') + '</div>' : '') +
+      '</div>';
+  }
+  function histPhoto(v, p) {
+    const cap = p.pie ? '<div class="ph-cap">' + esc(p.pie) + '</div>' : '';
+    return '<div class="ph hist-ph" data-hv="' + esc(v.id) + '" data-hpid="' + esc(p.id) + '">' +
+      '<div class="ph-img"><img data-hp="' + esc(p.id) + '" alt="' + esc(p.pie || 'Foto') + '"></div>' + cap + '</div>';
+  }
+  function openPlace(key) {
+    const g = placeGroups().find((x) => x.key === key); if (!g) return;
+    placeCtx = { visits: g.visits, key: g.key, nombre: g.name, ciudad: g.ciudad };
+    detailVisit = null; pieEditId = null;
+    const tags = g.dietas.map((d) => '<span class="pill v-tag">' + esc(d) + '</span>').join('');
+    const allFotos = [];
+    g.visits.forEach((v) => sortedFotos(v).forEach((p) => allFotos.push({ v: v, p: p })));
+    const strip = allFotos.slice(0, 8).map((it) => histPhoto(it.v, it.p)).join('');
+    $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(g.name) + '</h2>' +
+      '<p class="meta">' + esc([g.ciudad, g.cocina, g.tipo].filter(Boolean).join(' · ')) + '</p>' +
+      (tags ? '<div class="v-tags dlg-tags">' + tags + '</div>' : '') +
+      '<div class="kp"><div><small>Visitas</small><b>' + g.n + '</b></div>' +
+      '<div><small>Nota media</small><b>' + (g.nota == null ? '—' : dec(g.nota)) + '</b></div>' +
+      '<div><small>Gasto por visita</small><b>' + (g.gastoMedio == null ? '—' : eur(g.gastoMedio)) + '</b></div></div>' +
+      (g.volveriamos ? '<p class="place-vw">Última respuesta: <b>' + esc(g.volveriamos) + '</b></p>' : '') +
+      (allFotos.length ? '<div class="flabel">Fotos</div><div class="ph-grid place-photos">' + strip + '</div>' : '') +
+      '<div class="flabel hist-label">Historial de visitas</div><div class="hist">' + g.visits.map((v) => histVisit(v)).join('') + '</div>' +
+      '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button>' +
+      '<button class="btn' + (state.favs[g.key] ? ' fav-on' : '') + '" type="button" data-a="fav-toggle" data-dlg="place" data-key="' + esc(g.key) + '" data-nombre="' + esc(g.name) + '" data-ciudad="' + esc(g.ciudad || '') + '"><i class="dt-ic">' + icon('heart') + '</i>Favorito</button>' +
+      '<button class="btn pri" type="button" data-a="place-add" data-key="' + esc(g.key) + '">Añadir visita</button></div></div>';
+    $('#dlg').showModal();
+    $$('#dlg img[data-hp]').forEach((img) => {
+      photoObjectUrl(img.dataset.hp, 'thumb').then((u) => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
+    });
+  }
+
+  /* ---------- Visor de fotos ---------- */
+  let vwEl = null, vwItems = [], vwIdx = 0;
+  function ensureViewer() {
+    if (vwEl) return vwEl;
+    vwEl = document.createElement('dialog');
+    vwEl.id = 'ph-viewer';
+    vwEl.innerHTML = '<div class="pv-box"><button type="button" class="pv-x" data-pv="close" aria-label="Cerrar">✕</button>' +
+      '<button type="button" class="pv-nav pv-prev" data-pv="prev" aria-label="Anterior">‹</button>' +
+      '<img class="pv-img" alt="">' +
+      '<button type="button" class="pv-nav pv-next" data-pv="next" aria-label="Siguiente">›</button>' +
+      '<div class="pv-cap" hidden></div></div>';
+    document.body.appendChild(vwEl);
+    vwEl.addEventListener('click', (e) => {
+      if (e.target === vwEl) { closeViewer(); return; }
+      const b = e.target.closest('[data-pv]'); if (!b) return;
+      if (b.dataset.pv === 'close') closeViewer();
+      else if (b.dataset.pv === 'prev') showViewer(vwIdx - 1);
+      else if (b.dataset.pv === 'next') showViewer(vwIdx + 1);
+    });
+    let sx = 0;
+    vwEl.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    vwEl.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - sx;
+      if (Math.abs(dx) > 40) showViewer(vwIdx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    return vwEl;
+  }
+  function openViewer(items, idx) {
+    vwItems = items || []; vwIdx = idx || 0;
+    const d = ensureViewer();
+    if (!d.open) { try { d.showModal(); } catch (e) { /* ya abierto */ } }
+    showViewer(vwIdx);
+  }
+  function showViewer(i) {
+    if (!vwItems.length) return;
+    if (i < 0) i = vwItems.length - 1;
+    if (i >= vwItems.length) i = 0;
+    vwIdx = i;
+    const it = vwItems[i];
+    photoObjectUrl(it.id, 'full').then((u) => {
+      const img = vwEl && vwEl.querySelector('.pv-img'); if (img) img.src = u;
+    }).catch(() => toast('No se pudo cargar la foto'));
+    const cap = vwEl.querySelector('.pv-cap');
+    if (cap) { cap.textContent = it.pie || ''; cap.hidden = !it.pie; }
+  }
+  function closeViewer() { if (vwEl && vwEl.open) vwEl.close(); }
+  function openHistViewer(vid, pid) {
+    if (!placeCtx) return;
+    const v = placeCtx.visits.find((x) => x.id === vid); if (!v) return;
+    const fotos = sortedFotos(v);
+    const idx = fotos.findIndex((p) => p.id === pid);
+    openViewer(fotos.map((p) => ({ id: p.id, pie: p.pie || '' })), Math.max(0, idx));
   }
 
   /* ---------- Mapa ---------- */
@@ -494,8 +765,9 @@
       if (v.lat == null || v.lng == null || !isFinite(v.lat) || !isFinite(v.lng)) return;
       const k = norm(v.restaurante); if (!k) return;
       let g = m.get(k);
-      if (!g) { g = { name: v.restaurante, ciudad: v.ciudad, cocina: v.cocina, diets: {}, notas: [], volveriamos: '', maps: '', lat: v.lat, lng: v.lng, last: '' }; m.set(k, g); }
+      if (!g) { g = { name: v.restaurante, ciudad: v.ciudad, cocina: v.cocina, diets: {}, omni: false, notas: [], volveriamos: '', maps: '', lat: v.lat, lng: v.lng, last: '' }; m.set(k, g); }
       (v.dietas || []).forEach((d) => { g.diets[d] = 1; });
+      if (!(v.dietas || []).length || v.dietas.indexOf('Omnívoro') >= 0) g.omni = true;
       if (v.nota != null) g.notas.push(v.nota);
       if (v.fecha >= g.last) {
         g.last = v.fecha;
@@ -507,7 +779,7 @@
       }
     });
     return Array.from(m.values()).map((g) => ({
-      name: g.name, ciudad: g.ciudad, cocina: g.cocina, dietas: Object.keys(g.diets),
+      name: g.name, ciudad: g.ciudad, cocina: g.cocina, dietas: Object.keys(g.diets), omni: g.omni,
       nota: avg(g.notas), volveriamos: g.volveriamos, maps: g.maps, lat: g.lat, lng: g.lng
     })).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -536,7 +808,7 @@
     if (cities.indexOf(state.mapCity) < 0) state.mapCity = 'Todas';
     t.innerHTML = '<div class="tools">' +
       '<div><label class="lab" for="mapa-city">Ciudad</label><select id="mapa-city">' + cities.map((c) => '<option value="' + esc(c) + '"' + (c === state.mapCity ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>' +
-      '<div><label class="lab" for="mapa-diet-dd">Tipo de comida</label><details class="dd" id="mapa-diet-dd"><summary><span id="mapa-diet-sum">Todos</span></summary><div class="dd-body">' + DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.mapDiets || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
+      '<div><label class="lab" for="mapa-diet-dd">Tipo de comida</label><details class="dd" id="mapa-diet-dd"><summary><span id="mapa-diet-sum">Todos</span></summary><div class="dd-body">' + MAPA_DIETAS.map((d) => '<label><input type="checkbox" value="' + esc(d) + '"' + ((state.mapDiets || []).indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>').join('') + '</div></details></div>' +
       '</div>';
     mapDietUI();
   }
@@ -563,10 +835,15 @@
   }
   function mapPopup(g) {
     const meta = [g.ciudad, g.cocina].filter(Boolean).join(' · ');
-    const diets = (g.dietas && g.dietas.length) ? '<div class="mpop-diets">' + g.dietas.map((d) => '<span class="pill">' + esc(d) + '</span>').join('') + '</div>' : '';
+    const dietPills = (g.dietas || []).slice();
+    if (g.omni && dietPills.indexOf('Omnívoro') < 0) dietPills.push('Omnívoro');
+    const diets = dietPills.length ? '<div class="mpop-diets">' + dietPills.map((d) => '<span class="pill">' + esc(d) + '</span>').join('') + '</div>' : '';
     const vol = g.volveriamos ? ' · Volveríamos: ' + esc(g.volveriamos) : '';
     const link = g.maps ? '<a class="btn pri mpop-btn" href="' + esc(g.maps) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : '';
-    return '<div class="mpop"><b class="mpop-name">' + esc(g.name) + '</b>' +
+    const nk = norm(g.name) + '|';
+    const fav = state.favs[favKey(g.name, g.ciudad)] || Object.keys(state.favs).some((k) => k.indexOf(nk) === 0)
+      ? ' <i class="fav-ic" title="Favorito">' + icon('heart') + '</i>' : '';
+    return '<div class="mpop"><b class="mpop-name">' + esc(g.name) + fav + '</b>' +
       (meta ? '<div class="mpop-meta">' + esc(meta) + '</div>' : '') + diets +
       '<div class="mpop-row">Nota media ' + (g.nota == null ? '—' : '<b>' + dec(g.nota) + '</b> / 5') + vol + '</div>' + link + '</div>';
   }
@@ -576,7 +853,8 @@
     mapLayer.clearLayers();
     const all = mapGroups();
     const dietSel = state.mapDiets || [];
-    const groups = all.filter((g) => (state.mapCity === 'Todas' || g.ciudad === state.mapCity) && dietSel.every((d) => g.dietas.indexOf(d) >= 0));
+    const groups = all.filter((g) => (state.mapCity === 'Todas' || g.ciudad === state.mapCity) &&
+      dietSel.every((d) => d === 'Omnívoro' ? (g.omni || g.dietas.indexOf('Omnívoro') >= 0) : g.dietas.indexOf(d) >= 0));
     const pts = [];
     groups.forEach((g) => {
       const mk = L.marker([g.lat, g.lng], { icon: mapPin(g.nota) });
@@ -604,22 +882,160 @@
     go();
   }
 
+  /* ---------- Fotos ---------- */
+  let detailVisit = null, photoTarget = null, pieEditId = null;
+  const photoCache = {};
+  function b64ToBlob(b64, mime) {
+    const bin = atob(b64); const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime || 'image/jpeg' });
+  }
+  function photoObjectUrl(id, size) {
+    const key = id + ':' + size;
+    if (photoCache[key]) return Promise.resolve(photoCache[key]);
+    return api('photo', { id: id, size: size }).then((j) => {
+      const u = URL.createObjectURL(b64ToBlob(j.data, j.mime));
+      photoCache[key] = u; return u;
+    });
+  }
+  function loadImageFile(file) {
+    if (window.createImageBitmap) {
+      try { return createImageBitmap(file, { imageOrientation: 'from-image' }); }
+      catch (e) { return createImageBitmap(file); }
+    }
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+  }
+  function canvasJpeg(img, maxSide, q) {
+    const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+    const s = Math.min(1, maxSide / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q).split(',')[1];
+  }
+  async function uploadPhotos(fileList, visitId) {
+    const v = detailVisit; if (!v) return;
+    for (const file of Array.from(fileList)) {
+      if (!/^image\//i.test(file.type)) { toast('Solo se admiten imágenes'); continue; }
+      if (file.size > 20 * 1024 * 1024) { toast('La imagen es demasiado grande'); continue; }
+      try {
+        const p = await processPhotoFile(file);
+        const r = await api('uploadPhoto', { visitId: visitId, pie: '', file: { mime: 'image/jpeg', data: p.full }, thumb: { mime: 'image/jpeg', data: p.thumb } });
+        v.fotos = (v.fotos || []).concat([{ id: r.id, pie: '', orden: r.orden || 0 }]);
+        saveCache(); paintPhotos(v); toast('Foto subida');
+      } catch (e) { toast(errMsg(e)); }
+    }
+  }
+  function sortedFotos(v) { return (v.fotos || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)); }
+
+  /* Fotos dentro del formulario */
+  async function processPhotoFile(file) {
+    const img = await loadImageFile(file);
+    const full = canvasJpeg(img, 1600, 0.8);
+    const thumb = canvasJpeg(img, 400, 0.8);
+    return { full: full, thumb: thumb, preview: URL.createObjectURL(b64ToBlob(thumb, 'image/jpeg')) };
+  }
+  function addFormPhotos(fileList) {
+    const f = state.form; if (!f) return;
+    f.fotos = f.fotos || [];
+    const files = Array.from(fileList);
+    const room = 12 - f.fotos.length;
+    if (files.length > room) { toast(room > 0 ? 'Máximo 12 fotos por visita' : 'Máximo 12 fotos por visita'); if (room <= 0) return; files.length = room; }
+    files.forEach((file) => {
+      if (!/^image\//i.test(file.type)) { toast('Solo se admiten imágenes'); return; }
+      if (file.size > 20 * 1024 * 1024) { toast('La imagen es demasiado grande'); return; }
+      processPhotoFile(file).then((p) => {
+        f.fotos.push(Object.assign({ type: 'new', pie: '', status: 'pending' }, p));
+        paintFormPhotos();
+      }).catch(() => toast('No se pudo procesar la foto'));
+    });
+  }
+  function formPhotoItem(it, i) {
+    const img = it.type === 'existing'
+      ? '<img data-fpimg="' + i + '" alt="Foto">'
+      : '<img src="' + it.preview + '" alt="Foto">';
+    const err = it.status === 'error' ? '<div class="ph-errbox"><span class="ph-err">' + esc(it.error || 'Error') + '</span></div>' : '';
+    const up = it.status === 'uploading' ? '<span class="ph-err">Subiendo…</span>' : '';
+    const pie = it.type === 'existing'
+      ? '<input class="ph-input" data-fpi="' + i + '" data-fpie="' + esc(it.id) + '" maxlength="120" value="' + esc(it.pie || '') + '" placeholder="Pie de la foto (opcional)">'
+      : '<input class="ph-input" data-fpi="' + i + '" maxlength="120" value="' + esc(it.pie || '') + '" placeholder="Pie de la foto (opcional)">';
+    return '<div class="ph ph-form"><div class="ph-img ph-static">' + img + '</div><div class="ph-cap">' + pie + '</div>' + err + up +
+      '<div class="ph-acts' + (it.status === 'error' ? ' col' : '') + '">' + (it.status === 'error' ? '<button type="button" class="btn" data-fpretry="' + i + '">Reintentar</button>' : '') + '<button type="button" class="dng" data-fprm="' + i + '">Quitar</button></div></div>';
+  }
+  function paintFormPhotos() {
+    const box = $('#f-photos'); if (!box || !state.form) return;
+    const items = state.form.fotos || [];
+    box.innerHTML = items.length
+      ? '<div class="ph-grid">' + items.map((it, i) => formPhotoItem(it, i)).join('') + '</div>'
+      : '<p class="note">Sin fotos.</p>';
+    items.forEach((it, i) => {
+      if (it.type !== 'existing') return;
+      const img = box.querySelector('img[data-fpimg="' + i + '"]');
+      if (img) photoObjectUrl(it.id, 'thumb').then((u) => { img.src = u; }).catch(() => {});
+    });
+  }
+  async function uploadFormPhotoItem(item, visitId) {
+    item.status = 'uploading'; paintFormPhotos();
+    try {
+      const r = await api('uploadPhoto', { visitId: visitId, pie: item.pie || '', file: { mime: 'image/jpeg', data: item.full }, thumb: { mime: 'image/jpeg', data: item.thumb } });
+      item.status = 'done'; item.serverId = r.id; item.orden = r.orden || 0;
+    } catch (e) { item.status = 'error'; item.error = errMsg(e); }
+    paintFormPhotos();
+  }
+  function removeFormPhoto(i) {
+    const f = state.form; if (!f || !f.fotos) return;
+    const it = f.fotos[i]; if (!it) return;
+    if (!confirm('¿Quitar esta foto?')) return;
+    if (it.type === 'existing' && state.editId) api('deletePhoto', { id: it.id }).catch((e) => toast(errMsg(e)));
+    f.fotos.splice(i, 1);
+    paintFormPhotos();
+  }
+
+  function photoItem(p, i, n) {
+    const editing = pieEditId === p.id;
+    const cap = editing
+      ? '<input class="ph-input" data-pie="' + esc(p.id) + '" maxlength="120" value="' + esc(p.pie) + '" placeholder="Pie de la foto">'
+      : (p.pie ? esc(p.pie) : '<span class="ph-nopie">Sin pie</span>');
+    return '<div class="ph" data-ph-id="' + esc(p.id) + '"><button type="button" class="ph-img" data-a="ph-view" data-id="' + esc(p.id) + '"><img data-ph="' + esc(p.id + '|thumb') + '" alt="' + esc(p.pie || 'Foto') + '"></button>' +
+      '<div class="ph-cap">' + cap + '</div>' +
+      '<div class="ph-acts"><button type="button" data-a="ph-pie" data-id="' + esc(p.id) + '">' + (editing ? 'Listo' : 'Pie') + '</button>' +
+      '<button type="button" data-a="ph-mv" data-id="' + esc(p.id) + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
+      '<button type="button" data-a="ph-mv" data-id="' + esc(p.id) + '" data-d="1"' + (i === n - 1 ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="dng" data-a="ph-del" data-id="' + esc(p.id) + '">✕</button></div></div>';
+  }
+  function paintPhotos(v) {
+    const box = $('#dl-photos'); if (!box || !v) return;
+    const fotos = sortedFotos(v);
+    box.innerHTML = '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('cam') + '</i>Fotos' + (fotos.length ? ' (' + fotos.length + ')' : '') + '</span><button class="btn" type="button" data-a="ph-add" data-id="' + esc(v.id) + '">Añadir foto</button></div>' +
+      (fotos.length ? '<div class="ph-grid">' + fotos.map((p, i) => photoItem(p, i, fotos.length)).join('') + '</div>' : '<p class="note">Sin fotos todavía.</p>');
+    $$('#dl-photos img[data-ph]').forEach((img) => {
+      const parts = img.dataset.ph.split('|');
+      photoObjectUrl(parts[0], parts[1] || 'thumb').then((u) => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
+    });
+  }
+
   /* ---------- Detalle ---------- */
   function openDetail(id) {
     const v = state.visits.find((x) => x.id === id); if (!v) return;
+    detailVisit = v; pieEditId = null;
     const hasCoords = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
-    const row = (a, b) => '<dt>' + a + '</dt><dd>' + b + '</dd>';
+    const fk = favKey(v.restaurante, v.ciudad);
+    const favBtn = '<button class="btn' + (state.favs[fk] ? ' fav-on' : '') + '" type="button" data-a="fav-toggle" data-dlg="visit" data-key="' + esc(fk) + '" data-nombre="' + esc(v.restaurante) + '" data-ciudad="' + esc(v.ciudad || '') + '"><i class="dt-ic">' + icon('heart') + '</i>Favorito</button>';
+    const row = (a, b, ic) => '<dt>' + (ic ? '<i class="dt-ic">' + icon(ic) + '</i>' : '') + a + '</dt><dd>' + b + '</dd>';
     const paint = (m, em) => {
       $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
-        row('Momento', esc(v.momento || '—')) + row('Consumo', esc(v.servicio || '—')) + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—') + row('Tipo', esc(v.tipo || '—')) + row('Cocina', esc(v.cocina || '—')) + row('Gasto', v.gasto == null ? '—' : eur(v.gasto)) +
-        row('Comida', (v.comida || '—') + ' de 5') + row('Experiencia', (v.experiencia || '—') + ' de 5') + row('Calidad/precio', (v.calidad || '—') + ' de 5') +
-        row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5') + row('¿Volveríamos?', esc(v.volveriamos || '—')) +
+        row('Momento', esc(v.momento || '—'), 'clock') + row('Consumo', esc(v.servicio || '—'), 'bag') + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—', 'leaf') + row('Tipo', esc(v.tipo || '—'), 'tag') + row('Cocina', esc(v.cocina || '—'), 'flame') + row('Gasto', v.gasto == null ? '—' : eur(v.gasto), 'coin') +
+        row('Comida', (v.comida || '—') + ' de 5', 'star') + row('Experiencia', (v.experiencia || '—') + ' de 5', 'star') + row('Calidad/precio', (v.calidad || '—') + ' de 5', 'star') +
+        row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5', 'star') + row('¿Volveríamos?', esc(v.volveriamos || '—'), 'heart') +
+        row('Plato favorito de ' + esc(PERSONAS[0] || 'Ana'), esc(v.platoAna || '—'), 'plate') + row('Plato favorito de ' + esc(PERSONAS[1] || 'Paola'), esc(v.platoPaola || '—'), 'plate') +
         '</dl><div class="dl-mapbox">' + (hasCoords ? '<div class="dl-map"><div class="dl-leafmap" id="dl-leafmap"></div></div>' : (em ? '<div class="dl-map"><iframe src="' + esc(em) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '')) + '</div>' +
         (m ? '<p class="dl-maplink"><a class="btn" href="' + esc(m) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
-        (v.notas ? '<div class="tx">' + esc(v.notas) + '</div>' : '') +
-        '<div class="btns"><button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
+        (v.notas ? '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('note') + '</i>Notas</span></div><div class="tx">' + esc(v.notas) + '</div>' : '') +
+        '<div class="dl-photos" id="dl-photos"></div>' +
+        '<div class="btns">' + favBtn + '<button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
         '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
       $('#dlg').showModal();
+      paintPhotos(v);
       return $('#dlg .dl-mapbox');
     };
     const maps = safeUrl(v.maps);
@@ -645,10 +1061,10 @@
 
   /* ---------- Formulario ---------- */
   function formDefaults() {
-    return { restaurante: '', fecha: today(), momento: '', servicio: 'En local', dietas: [], ciudad: '', tipo: 'Restaurante', cocina: 'Española', gasto: '', comida: 0, experiencia: 0, calidad: 0, volveriamos: '', maps: '', notas: '' };
+    return { restaurante: '', fecha: today(), momento: '', servicio: 'En local', dietas: [], ciudad: '', tipo: 'Restaurante', cocina: 'Española', gasto: '', comida: 0, experiencia: 0, calidad: 0, volveriamos: '', maps: '', notas: '', platoAna: '', platoPaola: '', cocinaCustom: '', fotos: [] };
   }
   function formFrom(v) {
-    return { restaurante: v.restaurante, fecha: v.fecha, momento: v.momento || '', servicio: servicioValue(v.servicio) || 'En local', dietas: dietList(v.dietas), ciudad: v.ciudad, tipo: v.tipo || 'Restaurante', cocina: v.cocina || 'Otra', gasto: v.gasto == null ? '' : String(v.gasto), comida: v.comida || 0, experiencia: v.experiencia || 0, calidad: v.calidad || 0, volveriamos: v.volveriamos, maps: v.maps, notas: v.notas };
+    return { restaurante: v.restaurante, fecha: v.fecha, momento: v.momento || '', servicio: servicioValue(v.servicio) || 'En local', dietas: dietList(v.dietas), ciudad: v.ciudad, tipo: v.tipo || 'Restaurante', cocina: v.cocina || '', gasto: v.gasto == null ? '' : String(v.gasto), comida: v.comida || 0, experiencia: v.experiencia || 0, calidad: v.calidad || 0, volveriamos: v.volveriamos, maps: v.maps, notas: v.notas, platoAna: v.platoAna || '', platoPaola: v.platoPaola || '', cocinaCustom: '', fotos: sortedFotos(v).map((p) => ({ type: 'existing', id: p.id, pie: p.pie || '', orden: p.orden || 0 })) };
   }
   function opts(list, cur) {
     const l = list.indexOf(cur) < 0 && cur ? list.concat([cur]) : list;
@@ -665,37 +1081,51 @@
     const fv = $('#view-anadir'); if (!fv) return;
     if (!state.form) state.form = formDefaults();
     const f = state.form, edit = !!state.editId;
-    const rate = (k, label) => '<div class="fld"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg" role="radiogroup" aria-labelledby="l-' + k + '" data-k="' + k + '">' +
+    const rate = (k, label) => '<div class="fld"><span class="lab" id="l-' + k + '">' + lic(label, 'star') + '</span><div class="seg" role="radiogroup" aria-labelledby="l-' + k + '" data-k="' + k + '">' +
       [1, 2, 3, 4, 5].map((n) => '<button type="button" role="radio" aria-checked="' + (f[k] === n) + '" data-n="' + n + '">' + n + '</button>').join('') +
       '</div><p class="err" id="e-' + k + '" hidden>Elige una puntuación</p></div>';
-    const choice = (k, label, list, cur, multi, full) => '<div class="fld' + ((full || multi) ? ' full' : '') + '"><span class="lab" id="l-' + k + '">' + label + '</span><div class="seg seg-wrap" role="' + (multi ? 'group' : 'radiogroup') + '" aria-labelledby="l-' + k + '" data-k="' + k + '"' + (multi ? ' data-multi="1"' : '') + '>' +
+    const choiceIc = { servicio: 'bag', momento: 'clock', dietas: 'leaf' };
+    const choice = (k, label, list, cur, multi, full) => '<div class="fld' + (full ? ' full' : '') + '"><span class="lab" id="l-' + k + '">' + lic(label, choiceIc[k] || 'tag') + '</span><div class="seg seg-wrap" role="' + (multi ? 'group' : 'radiogroup') + '" aria-labelledby="l-' + k + '" data-k="' + k + '"' + (multi ? ' data-multi="1"' : '') + '>' +
       list.map((o) => multi
         ? '<button type="button" aria-pressed="' + ((cur || []).indexOf(o) >= 0) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'
         : '<button type="button" role="radio" aria-checked="' + (cur === o) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') +
       '</div>' + (multi ? '' : '<p class="err" id="e-' + k + '" hidden>Elige una opción</p>') + '</div>';
+    const knownC = cocinaOptions();
+    let cocinaSel = f.cocina || '', cocinaCustom = f.cocinaCustom || '';
+    if (cocinaSel && cocinaSel !== 'Otra' && knownC.indexOf(cocinaSel) < 0) { cocinaCustom = cocinaSel; cocinaSel = 'Otra'; }
+    if (!cocinaSel) cocinaSel = 'Española';
+    const cocinaFld = '<div class="fld"><label class="lab" for="f-cocina">' + lic('Cocina', 'flame') + '</label><select id="f-cocina" name="cocina">' + opts(knownC.concat(['Otra']), cocinaSel) + '</select>' +
+      (cocinaSel === 'Otra' ? '<input id="f-cocina-otra" name="cocinaCustom" autocomplete="off" placeholder="Escribe la cocina" value="' + esc(cocinaCustom) + '">' : '') +
+      '<p class="err" id="e-cocina" hidden>Elige o escribe una cocina</p></div>';
     $('#view-anadir').innerHTML = '<div class="formwrap"><h1 class="h">' + (edit ? 'Editar visita' : 'Nueva visita') + '</h1><form id="f" novalidate>' +
       '<div class="fgrid">' +
-      '<div class="fld full"><label class="lab" for="f-restaurante">Restaurante</label><input id="f-restaurante" name="restaurante" list="dl-rest" autocomplete="off" placeholder="Casa Lola" value="' + esc(f.restaurante) + '"><p class="err" id="e-restaurante" hidden>Escribe el nombre del restaurante</p></div>' +
-      '<div class="fld"><label class="lab" for="f-fecha">Fecha</label><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
+      '<div class="fld full"><label class="lab" for="f-restaurante">' + lic('Restaurante', 'store') + '</label><input id="f-restaurante" name="restaurante" list="dl-rest" autocomplete="off" placeholder="Casa Lola" value="' + esc(f.restaurante) + '"><p class="err" id="e-restaurante" hidden>Escribe el nombre del restaurante</p></div>' +
+      '<div class="fld"><label class="lab" for="f-fecha">' + lic('Fecha', 'cal') + '</label><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
       choice('servicio', 'Consumo', SERVICIOS, f.servicio, false, false) +
       choice('momento', 'Momento', MOMENTOS, f.momento, false, true) +
-      '<div class="fld"><label class="lab" for="f-ciudad">Ciudad</label><input id="f-ciudad" name="ciudad" list="dl-city" autocomplete="off" placeholder="Barcelona" value="' + esc(f.ciudad) + '"><p class="err" id="e-ciudad" hidden>Escribe la ciudad</p></div>' +
-      '<div class="fld"><label class="lab" for="f-tipo">Tipo</label><select id="f-tipo" name="tipo">' + opts(TIPOS, f.tipo) + '</select></div>' +
-      '<div class="fld"><label class="lab" for="f-cocina">Cocina</label><select id="f-cocina" name="cocina">' + opts(COCINAS, f.cocina) + '</select></div>' +
-      '<div class="fld"><label class="lab" for="f-gasto">Gasto total (€)</label><input id="f-gasto" name="gasto" type="number" inputmode="decimal" step="0.01" min="0" placeholder="64" value="' + esc(f.gasto) + '"><p class="err" id="e-gasto" hidden>Escribe un importe válido</p></div>' +
-      choice('dietas', 'Tipo de comida (opcional)', DIETAS, f.dietas, true, true) +
+      '<div class="fld"><label class="lab" for="f-ciudad">' + lic('Ciudad', 'pin') + '</label><input id="f-ciudad" name="ciudad" list="dl-city" autocomplete="off" placeholder="Barcelona" value="' + esc(f.ciudad) + '"><p class="err" id="e-ciudad" hidden>Escribe la ciudad</p></div>' +
+      '<div class="fld"><label class="lab" for="f-tipo">' + lic('Tipo', 'tag') + '</label><select id="f-tipo" name="tipo">' + opts(TIPOS, f.tipo) + '</select></div>' +
+      cocinaFld +
+      '<div class="fld"><label class="lab" for="f-gasto">' + lic('Gasto total (€)', 'coin') + '</label><input id="f-gasto" name="gasto" type="number" inputmode="decimal" step="0.01" min="0" placeholder="64" value="' + esc(f.gasto) + '"><p class="err" id="e-gasto" hidden>Escribe un importe válido</p></div>' +
+      choice('dietas', 'Tipo de comida', DIETAS, f.dietas, true, true) +
       '</div>' +
-      '<div class="rates">' + rate('comida', 'Comida') + rate('experiencia', 'Experiencia') + rate('calidad', 'Calidad/precio') + '</div>' +
+      '<div class="rates">' + rate('comida', 'Comida <span class="req">*</span>') + rate('experiencia', 'Experiencia' + (f.servicio === 'En local' ? ' <span class="req">*</span>' : '')) + rate('calidad', 'Calidad/precio <span class="req">*</span>') + '</div>' +
+      '<p class="err" id="e-nota" hidden>Valora al menos un criterio</p>' +
       '<div class="notebox"><span>Nota</span><b id="nota">—</b></div>' +
-      '<div class="fld"><span class="lab" id="l-vol">¿Volveríamos?</span><div class="seg" role="radiogroup" aria-labelledby="l-vol" data-k="volveriamos">' +
+      '<div class="fld"><span class="lab" id="l-vol">' + lic('¿Volveríamos?', 'heart') + '</span><div class="seg" role="radiogroup" aria-labelledby="l-vol" data-k="volveriamos">' +
       VOLS.map((o) => '<button type="button" role="radio" aria-checked="' + (f.volveriamos === o) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>').join('') +
       '</div><p class="err" id="e-volveriamos" hidden>Elige una opción</p></div>' +
-      '<div class="fld"><label class="lab" for="f-maps">Enlace de Google Maps (opcional)</label><input id="f-maps" name="maps" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="' + esc(f.maps) + '"><p class="err" id="e-maps" hidden>El enlace debe empezar por http:// o https://</p></div>' +
-      '<div class="fld"><label class="lab" for="f-notas">Notas o plato estrella</label><textarea id="f-notas" name="notas" placeholder="El arroz meloso, repetiríamos">' + esc(f.notas) + '</textarea></div>' +
+      '<div class="fld"><label class="lab" for="f-maps">' + lic('Enlace de Google Maps (opcional)', 'map') + '</label><input id="f-maps" name="maps" type="url" inputmode="url" placeholder="https://maps.app.goo.gl/…" value="' + esc(f.maps) + '"><p class="err" id="e-maps" hidden>El enlace debe empezar por http:// o https://</p></div>' +
+      '<div class="fld"><label class="lab" for="f-plato0">' + lic('Plato favorito de ' + esc(PERSONAS[0] || 'Ana'), 'plate') + '</label><input id="f-plato0" name="platoAna" autocomplete="off" placeholder="Arroz meloso" value="' + esc(f.platoAna) + '"></div>' +
+      '<div class="fld"><label class="lab" for="f-plato1">' + lic('Plato favorito de ' + esc(PERSONAS[1] || 'Paola'), 'plate') + '</label><input id="f-plato1" name="platoPaola" autocomplete="off" placeholder="Tarta de queso" value="' + esc(f.platoPaola) + '"></div>' +
+      '<div class="fld"><label class="lab" for="f-notas">' + lic('Notas / observaciones', 'note') + '</label><textarea id="f-notas" name="notas" placeholder="El arroz meloso, repetiríamos">' + esc(f.notas) + '</textarea></div>' +
+      '<div class="fld full"><span class="lab">' + lic('Fotos (opcional, máx. 12)', 'cam') + '</span><div id="f-photos"></div><p class="note" id="f-fotos-progress" hidden></p><button class="btn" type="button" id="f-addphotos">Añadir fotos</button></div>' +
       '<div class="btns"><button class="btn pri" id="f-go" type="submit">' + (edit ? 'Guardar cambios' : 'Guardar visita') + '</button>' + (edit ? '<button class="btn" type="button" id="f-cancel">Cancelar</button>' : '') + '</div>' +
       '</form></div><datalist id="dl-rest"></datalist><datalist id="dl-city"></datalist>';
-    renderDatalists(); updateNota();
+    renderDatalists(); updateNota(); paintFormPhotos();
+    $$('#view-anadir textarea').forEach((ta) => autosize(ta));
   }
+  function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 400) + 'px'; }
   function updateNota() {
     const f = state.form, el = $('#nota'); if (!el) return;
     const n = visitNota({ servicio: f.servicio, comida: f.comida, experiencia: f.experiencia, calidad: f.calidad });
@@ -710,12 +1140,15 @@
     chk('restaurante', f.restaurante.trim().length > 0);
     chk('fecha', /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
     chk('ciudad', f.ciudad.trim().length > 0);
+    const cocinaEff = f.cocina === 'Otra' ? String(f.cocinaCustom || '').trim() : String(f.cocina || '').trim();
+    chk('cocina', cocinaEff.length > 0);
     chk('momento', MOMENTOS.indexOf(f.momento) >= 0);
     chk('servicio', SERVICIOS.indexOf(f.servicio) >= 0);
     chk('gasto', f.gasto === '' || (num(f.gasto) != null && num(f.gasto) >= 0));
+    const enLocal = f.servicio === 'En local';
     ['comida', 'calidad'].forEach((k) => chk(k, f[k] >= 1 && f[k] <= 5));
-    const expOptional = f.servicio === 'A domicilio' || f.servicio === 'Para recoger';
-    chk('experiencia', expOptional ? (f.experiencia === 0 || (f.experiencia >= 1 && f.experiencia <= 5)) : (f.experiencia >= 1 && f.experiencia <= 5));
+    chk('experiencia', enLocal ? (f.experiencia >= 1 && f.experiencia <= 5) : (f.experiencia === 0 || (f.experiencia >= 1 && f.experiencia <= 5)));
+    chk('nota', [f.comida, f.experiencia, f.calidad].some((x) => x >= 1 && x <= 5));
     chk('volveriamos', VOLS.indexOf(f.volveriamos) >= 0);
     chk('maps', !f.maps.trim() || !!safeUrl(f.maps.trim()));
     if (bad.length) {
@@ -725,14 +1158,17 @@
     }
     const rec = {
       id: state.editId || undefined, restaurante: f.restaurante.trim(), fecha: f.fecha, momento: f.momento, servicio: f.servicio, ciudad: f.ciudad.trim(),
-      tipo: f.tipo, cocina: f.cocina, gasto: f.gasto === '' ? null : num(f.gasto),
-      comida: f.comida, experiencia: f.experiencia || '', calidad: f.calidad, volveriamos: f.volveriamos,
+      tipo: f.tipo, cocina: cocinaEff, gasto: f.gasto === '' ? null : num(f.gasto),
+      comida: f.comida || '', experiencia: f.experiencia || '', calidad: f.calidad || '', volveriamos: f.volveriamos,
       dietas: Array.isArray(f.dietas) ? f.dietas.slice() : dietList(f.dietas),
-      maps: f.maps.trim(), notas: f.notas.trim()
+      maps: f.maps.trim(), notas: f.notas.trim(), platoAna: (f.platoAna || '').trim(), platoPaola: (f.platoPaola || '').trim()
     };
+    saveCustomCocina(cocinaEff);
     const btn = $('#f-go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Guardando…';
-    api(state.editId ? 'update' : 'add', rec).then((j) => {
+    api(state.editId ? 'update' : 'add', rec).then(async (j) => {
       const saved = normalizeRow(j.row || rec);
+      const prev = state.visits.find((x) => x.id === saved.id);
+      if (prev && prev.fotos && prev.fotos.length) saved.fotos = prev.fotos;
       if (state.editId) state.visits = state.visits.map((v) => v.id === saved.id ? saved : v);
       else state.visits.push(saved);
       saveCache();
@@ -742,6 +1178,34 @@
           const v = nu && nu !== rec.maps ? state.visits.find((x) => x.id === saved.id) : null;
           if (v) { v.maps = nu; saveCache(); }
         }).catch(() => {});
+      }
+      const formPhotos = state.form && state.form.fotos ? state.form.fotos.slice() : [];
+      const pend = formPhotos.filter((it) => it.type === 'new' && it.status !== 'done');
+      const visitId = saved.id;
+      let failed = false;
+      if (pend.length) {
+        const prog = $('#f-fotos-progress'); if (prog) prog.hidden = false;
+        for (let i = 0; i < pend.length; i++) {
+          if (prog) prog.textContent = 'Subiendo fotos… ' + (i + 1) + '/' + pend.length;
+          await uploadFormPhotoItem(pend[i], visitId);
+          if (pend[i].status !== 'done') failed = true;
+        }
+        if (prog) prog.hidden = true;
+      }
+      const vv = state.visits.find((x) => x.id === visitId);
+      if (vv) {
+        vv.fotos = formPhotos.filter((it) => it.type === 'existing').map((it) => ({ id: it.id, pie: it.pie || '', orden: it.orden || 0 }))
+          .concat(pend.filter((it) => it.status === 'done').map((it) => ({ id: it.serverId, pie: it.pie || '', orden: it.orden || 0 })));
+        saveCache();
+      }
+      if (failed) {
+        state.editId = visitId;
+        state.form.fotos = formPhotos.filter((it) => it.type === 'existing')
+          .concat(pend.filter((it) => it.status === 'done').map((it) => ({ type: 'existing', id: it.serverId, pie: it.pie || '', orden: it.orden || 0 })))
+          .concat(pend.filter((it) => it.status !== 'done'));
+        btn.disabled = false; btn.textContent = 'Guardar cambios';
+        toast('Visita guardada. Alguna foto no se pudo subir.');
+        return;
       }
       const was = state.editId;
       state.editId = null; state.form = formDefaults();
@@ -779,7 +1243,7 @@
       const btn = $('#lg-go'); btn.disabled = true; er.hidden = true;
       store(K.key, p);
       api('list').then((j) => {
-        state.visits = (j.rows || []).map(normalizeRow).filter((v) => v.restaurante);
+        applyList(j);
         saveCache(); lastLoad = Date.now(); state.offline = false;
         $('#login').hidden = true; $('#lg-pass').value = ''; route(); renderAll();
       }).catch((err) => {
@@ -803,26 +1267,69 @@
     res.addEventListener('click', (e) => {
       const b = e.target.closest('[data-gasto-view],[data-visitas-view]');
       if (!b) return;
-      const val = b.dataset.gastoView || b.dataset.visitasView;
-      if (b.dataset.gastoView) state.gastoView = val; else state.visitasView = val;
       const cardEl = b.closest('.card'); if (!cardEl) return;
+      let val = b.dataset.gastoView || b.dataset.visitasView;
+      const cur = b.dataset.gastoView ? state.gastoView : state.visitasView;
+      if (val === cur) {
+        const other = $$('.card-seg button', cardEl).find((x) => (x.dataset.gastoView || x.dataset.visitasView) !== val);
+        if (!other) return;
+        val = other.dataset.gastoView || other.dataset.visitasView;
+      }
+      if (b.dataset.gastoView) state.gastoView = val; else state.visitasView = val;
       const seg = cardEl.querySelector('.card-seg'); if (seg) seg.setAttribute('data-active', val);
       $$('button', cardEl).forEach((x) => x.setAttribute('aria-checked', String(x.dataset.gastoView === val || x.dataset.visitasView === val)));
       $$('[data-sub]', cardEl).forEach((x) => { x.hidden = x.dataset.sub !== val; });
       $$('[data-body]', cardEl).forEach((x) => { x.hidden = x.dataset.body !== val; });
     });
     const vis = $('#view-visitas');
-    vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; renderRows(); } });
+    vis.addEventListener('input', (e) => { if (e.target.id === 'q') { state.q = e.target.value; if (state.listTab === 'lugares') renderLugares(); else renderRows(); } });
     vis.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.id === 'sort') { state.sort = t.value; renderRows(); return; }
-      if (t.id === 'city') { state.city = t.value; renderRows(); return; }
-      if (t.type === 'checkbox' && t.closest('#diet-dd')) {
-        state.dietFilter = $$('#diet-dd input[type="checkbox"]:checked').map((x) => x.value);
-        updateDietUI(); renderRows();
+      if (t.id === 'sort') { state.sort = t.value; if (state.listTab === 'lugares') renderLugares(); else renderRows(); }
+    });
+    vis.addEventListener('click', (e) => {
+      const lt = e.target.closest('[data-ltab]');
+      if (lt) {
+        let tab = lt.dataset.ltab;
+        if (tab === state.listTab) tab = tab === 'visitas' ? 'lugares' : 'visitas';
+        state.listTab = tab;
+        const seg = lt.closest('.card-seg');
+        if (seg) {
+          seg.setAttribute('data-active', state.listTab);
+          $$('button', seg).forEach((x) => x.setAttribute('aria-checked', String(x.dataset.ltab === state.listTab)));
+        }
+        if (state.listTab === 'lugares') renderLugares(); else renderRows();
+        return;
+      }
+      const fc = e.target.closest('.fchip[data-f]');
+      if (fc) {
+        const f = fc.dataset.f, v = fc.dataset.v;
+        if (f === 'city') state.fCity = v;
+        else if (f === 'cocina') state.fCocina = v;
+        else if (f === 'diet') {
+          const i = state.fDietas.indexOf(v);
+          if (i >= 0) state.fDietas.splice(i, 1); else state.fDietas.push(v);
+        }
+        else if (f === 'fav') state.favOnly = !state.favOnly;
+        syncFilters(); return;
+      }
+      if (e.target.id === 'flt-toggle') {
+        const p = $('#flt-panel'); if (!p) return;
+        p.hidden = !p.hidden;
+        e.target.setAttribute('aria-expanded', String(!p.hidden));
+        return;
+      }
+      if (e.target.id === 'flt-clear') { state.fCity = 'Todas'; state.fCocina = 'Todas'; state.fDietas = []; state.favOnly = false; renderVisitas(); return; }
+      const r = e.target.closest('.vrow');
+      if (r) { if (r.dataset.place) openPlace(r.dataset.place); else openDetail(r.dataset.id); }
+    });
+    document.addEventListener('click', (e) => {
+      const p = $('#flt-panel');
+      if (p && !p.hidden && !e.target.closest('#flt-panel') && !e.target.closest('#flt-toggle')) {
+        p.hidden = true;
+        const t = $('#flt-toggle'); if (t) t.setAttribute('aria-expanded', 'false');
       }
     });
-    vis.addEventListener('click', (e) => { const r = e.target.closest('.vrow'); if (r) openDetail(r.dataset.id); });
 
     const mapa = $('#view-mapa');
     if (mapa) mapa.addEventListener('change', (e) => {
@@ -837,6 +1344,8 @@
     const dlg = $('#dlg');
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) { dlg.close(); return; }
+      const hp = e.target.closest('[data-hpid]');
+      if (hp) { openHistViewer(hp.dataset.hv, hp.dataset.hpid); return; }
       const b = e.target.closest('[data-a]'); if (!b) return;
       const a = b.dataset.a;
       if (a === 'close') dlg.close();
@@ -851,23 +1360,102 @@
         api('delete', { id: b.dataset.id }).then(() => {
           state.visits = state.visits.filter((v) => v.id !== b.dataset.id); saveCache(); dlg.close(); renderAll(); toast('Visita borrada');
         }).catch((err) => { b.disabled = false; toast(errMsg(err)); });
+        return;
       }
+      if (a === 'ph-add') { photoTarget = b.dataset.id; const fi = $('#ph-file'); if (fi) fi.click(); return; }
+      if (a === 'ph-view') {
+        const v = detailVisit; if (!v) return;
+        const fotos = sortedFotos(v);
+        const idx = fotos.findIndex((p) => p.id === b.dataset.id);
+        openViewer(fotos.map((p) => ({ id: p.id, pie: p.pie || '' })), Math.max(0, idx));
+        return;
+      }
+      if (a === 'fav-toggle') {
+        toggleFav(b.dataset.key, b.dataset.nombre, b.dataset.ciudad);
+        if (b.dataset.dlg === 'place' && placeCtx) openPlace(b.dataset.key);
+        else if (detailVisit) openDetail(detailVisit.id);
+        return;
+      }
+      if (a === 'place-add') {
+        const g = placeGroups().find((x) => x.key === b.dataset.key); if (!g) return;
+        dlg.close(); placeCtx = null;
+        state.editId = null; state.form = placeForm(g);
+        if (location.hash === '#anadir') go('anadir'); else location.hash = '#anadir';
+        return;
+      }
+      if (a === 'ph-pie') { pieEditId = pieEditId === b.dataset.id ? null : b.dataset.id; paintPhotos(detailVisit); return; }
+      if (a === 'ph-del') {
+        if (b.dataset.phsure !== '1') { b.dataset.phsure = '1'; b.textContent = '¿Borrar?'; return; }
+        b.disabled = true;
+        api('deletePhoto', { id: b.dataset.id }).then(() => {
+          if (detailVisit) { detailVisit.fotos = (detailVisit.fotos || []).filter((p) => p.id !== b.dataset.id); saveCache(); paintPhotos(detailVisit); }
+          toast('Foto borrada');
+        }).catch((err) => { b.disabled = false; toast(errMsg(err)); });
+        return;
+      }
+      if (a === 'ph-mv') {
+        const v = detailVisit; if (!v) return;
+        const fotos = sortedFotos(v);
+        const i = fotos.findIndex((p) => p.id === b.dataset.id);
+        const j = i + parseInt(b.dataset.d, 10);
+        if (i < 0 || j < 0 || j >= fotos.length) return;
+        const tmp = fotos[i].orden || 0; fotos[i].orden = fotos[j].orden || 0; fotos[j].orden = tmp;
+        api('updatePhoto', { id: fotos[i].id, orden: fotos[i].orden }).then(() => api('updatePhoto', { id: fotos[j].id, orden: fotos[j].orden }))
+          .then(() => { v.fotos = fotos; saveCache(); paintPhotos(v); })
+          .catch((err) => toast(errMsg(err)));
+        return;
+      }
+    });
+    dlg.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (!t || !t.classList || !t.classList.contains('ph-input')) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const id = t.dataset.pie;
+        api('updatePhoto', { id: id, pie: t.value.slice(0, 120) }).then(() => {
+          if (detailVisit) { const p = (detailVisit.fotos || []).find((x) => x.id === id); if (p) p.pie = t.value.slice(0, 120); saveCache(); }
+          pieEditId = null; paintPhotos(detailVisit); toast('Pie guardado');
+        }).catch((err) => toast(errMsg(err)));
+      } else if (e.key === 'Escape') { pieEditId = null; paintPhotos(detailVisit); }
+    });
+
+    const phFile = document.createElement('input');
+    phFile.type = 'file'; phFile.id = 'ph-file'; phFile.accept = 'image/*'; phFile.multiple = true; phFile.hidden = true;
+    document.body.appendChild(phFile);
+    phFile.addEventListener('change', () => {
+      const fs = phFile.files, tgt = photoTarget; phFile.value = ''; photoTarget = null;
+      if (!fs || !fs.length) return;
+      if (tgt) uploadPhotos(fs, tgt);
+      else if (state.view === 'anadir' && state.form) addFormPhotos(fs);
     });
 
     const form = $('#view-anadir');
     form.addEventListener('input', (e) => {
-      const t = e.target; if (!t.name || !state.form) return;
+      const t = e.target;
+      if (t.dataset && t.dataset.fpi !== undefined) {
+        const it = state.form && state.form.fotos ? state.form.fotos[parseInt(t.dataset.fpi, 10)] : null;
+        if (it) it.pie = t.value.slice(0, 120);
+        return;
+      }
+      if (t.tagName === 'TEXTAREA') autosize(t);
+      if (!t.name || !state.form) return;
       state.form[t.name] = t.value; fieldErr(t.name, false);
     });
     form.addEventListener('change', (e) => {
-      if (e.target.name !== 'restaurante' || state.editId) return;
+      const t = e.target;
+      if (t.dataset && t.dataset.fpie) {
+        api('updatePhoto', { id: t.dataset.fpie, pie: t.value.slice(0, 120) }).catch((err) => toast(errMsg(err)));
+        return;
+      }
+      if (t.id === 'f-cocina') { if (state.form) state.form.cocina = t.value; renderForm(); return; }
+      if (t.name !== 'restaurante' || state.editId) return;
       const k = norm(e.target.value); if (!k) return;
       const m = state.visits.filter((v) => norm(v.restaurante) === k).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
       if (!m) return;
-      state.form.restaurante = m.restaurante; Object.assign(state.form, { ciudad: m.ciudad, tipo: m.tipo || state.form.tipo, cocina: m.cocina || state.form.cocina, maps: m.maps });
-      e.target.value = m.restaurante;
-      ['ciudad', 'tipo', 'cocina', 'maps'].forEach((n) => { const i = $('#f-' + n); if (i && state.form[n]) i.value = state.form[n]; });
-      ['restaurante', 'ciudad', 'maps'].forEach((n) => fieldErr(n, false));
+      state.form.restaurante = m.restaurante;
+      Object.assign(state.form, { ciudad: m.ciudad || '', tipo: m.tipo || state.form.tipo, cocina: m.cocina || state.form.cocina, dietas: dietList(m.dietas), maps: m.maps || '' });
+      renderForm();
+      ['restaurante', 'ciudad', 'cocina', 'maps'].forEach((n) => fieldErr(n, false));
     });
     form.addEventListener('click', (e) => {
       const b = e.target.closest('.seg button');
@@ -880,12 +1468,22 @@
           state.form[k] = arr;
           $$('button', g).forEach((x) => x.setAttribute('aria-pressed', String(arr.indexOf(x.dataset.v) >= 0)));
         } else {
-          state.form[k] = b.dataset.n ? parseInt(b.dataset.n, 10) : b.dataset.v;
-          $$('button', g).forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+          const nv = b.dataset.n ? parseInt(b.dataset.n, 10) : b.dataset.v;
+          state.form[k] = (b.dataset.n && state.form[k] === nv) ? 0 : nv;
+          $$('button', g).forEach((x) => x.setAttribute('aria-checked', String(x === b && state.form[k] !== 0)));
+          if (k === 'servicio') {
+            const reqE = state.form.servicio === 'En local' ? ' <span class="req">*</span>' : '';
+            [['comida', 'Comida <span class="req">*</span>'], ['experiencia', 'Experiencia' + reqE], ['calidad', 'Calidad/precio <span class="req">*</span>']].forEach((r) => { const l = $('#l-' + r[0]); if (l) l.innerHTML = r[1]; });
+          }
         }
         fieldErr(k, false); updateNota(); return;
       }
       if (e.target.id === 'f-cancel') { state.editId = null; state.form = formDefaults(); location.hash = '#visitas'; }
+      if (e.target.id === 'f-addphotos') { photoTarget = null; const fi = $('#ph-file'); if (fi) fi.click(); return; }
+      const rm = e.target.closest('[data-fprm]');
+      if (rm) { removeFormPhoto(parseInt(rm.dataset.fprm, 10)); return; }
+      const rt = e.target.closest('[data-fpretry]');
+      if (rt && state.editId) { uploadFormPhotoItem(state.form.fotos[parseInt(rt.dataset.fpretry, 10)], state.editId); return; }
     });
     form.addEventListener('submit', (e) => { e.preventDefault(); submitForm(); });
   }
@@ -893,10 +1491,13 @@
   /* ---------- Arranque ---------- */
   function boot() {
     $$('[data-i]').forEach((el) => { el.innerHTML = icon(el.dataset.i); });
+    const pie = $('#pie');
+    if (pie) pie.textContent = (typeof FRASE_PIE !== 'undefined' && FRASE_PIE) ? FRASE_PIE : 'Siempre mesa para dos ❤';
     setTheme(document.documentElement.dataset.theme || 'light');
     state.form = formDefaults();
     bind();
     state.visits = readCache().map(normalizeRow).filter((v) => v.restaurante);
+    state.favs = readFavs();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

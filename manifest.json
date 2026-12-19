@@ -1,12 +1,12 @@
 {
-  "name": "Nuestros restaurantes",
-  "short_name": "Nuestros restaurantes",
+  "name": "Nuestros restaurantes · P&A",
+  "short_name": "P&A",
   "description": "Nuestro registro de restaurantes",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fbfaf7",
-  "theme_color": "#fbfaf7",
+  "background_color": "#f1ede6",
+  "theme_color": "#f1ede6",
   "lang": "es",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
