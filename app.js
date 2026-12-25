@@ -61,11 +61,20 @@
     return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   }
   function capWords(s) { s = String(s || ''); return s.replace(/(^|\s)\S/g, (m) => m.toLocaleUpperCase('es')); }
+  function cap1(s) { s = String(s == null ? '' : s); const i = s.search(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/); return i < 0 ? s : s.slice(0, i) + s[i].toUpperCase() + s.slice(i + 1); }
   const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: 'always' });
   const nf1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const eur = (n) => nf2.format(n) + ' €';
   const dec = (n) => nf1.format(n);
   function fdate(iso) { const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+  function df(iso) { return fdate(iso) || 'Fecha desconocida'; }
+  function md(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+  function mdBold(t) {
+    const s = t.selectionStart, en = t.selectionEnd, v = t.value, sel = v.slice(s, en);
+    t.value = v.slice(0, s) + '**' + sel + '**' + v.slice(en);
+    t.selectionStart = s + 2; t.selectionEnd = s + 2 + sel.length;
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   function today() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -409,7 +418,7 @@
     const rep = rest.filter((r) => r.visits >= 2).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name)).slice(0, 5);
     const top = rest.slice().sort((a, b) => b.visits - a.visits)[0];
     const repBody = rep.length
-      ? srows(rep.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina, r.last ? fdate(r.last.fecha) : ''].filter(Boolean).join(' · '), right: r.visits + (r.visits === 1 ? ' visita' : ' visitas') })))
+      ? srows(rep.map((r) => ({ name: r.name, meta: [r.ciudad, r.cocina, r.last ? df(r.last.fecha) : ''].filter(Boolean).join(' · '), right: r.visits + (r.visits === 1 ? ' visita' : ' visitas') })))
       : '<p class="note">Todavía no hay ningún sitio repetido.</p>';
     const masVisitado = top && top.visits >= 2 ? '<p class="note">Más visitado de todos los tiempos: <b>' + esc(top.name) + '</b> (' + top.visits + ' visitas)</p>' : '';
 
@@ -544,7 +553,7 @@
     return '<button type="button" class="vrow" data-id="' + esc(v.id) + '">' +
       '<span class="v-main">' +
       '<span class="v-name">' + esc(v.restaurante) + '</span>' +
-      '<span class="v-sub">' + esc([fdate(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) +
+      '<span class="v-sub">' + esc([df(v.fecha), v.ciudad, v.cocina].filter(Boolean).join(' · ')) +
       (ics.length ? ' <span class="v-ics">' + ics.join('') + '</span>' : '') + '</span>' +
       '</span>' +
       '<span class="v-side"><b class="v-nota">' + (v.nota == null ? '—' : dec(v.nota)) + '</b>' +
@@ -606,7 +615,7 @@
       '</span>' +
       '<span class="v-side"><b class="v-nota">' + (g.nota == null ? '—' : dec(g.nota)) + '</b>' +
       '<span class="v-sub2">' + g.n + (g.n === 1 ? ' visita' : ' visitas') + '</span>' +
-      '<span class="v-sub2">última ' + esc(fdate(g.lastFecha)) + '</span></span></button>';
+      '<span class="v-sub2">última ' + esc(df(g.lastFecha)) + '</span></span></button>';
   }
   function renderLugares() {
     const q = norm(state.q);
@@ -638,8 +647,8 @@
     if (v.platoPaola) plats.push('<b>' + esc(PERSONAS[1] || 'Paola') + ':</b> ' + esc(v.platoPaola));
     let body = '';
     if (plats.length) body += plats.join('<br>');
-    if (v.notas) body += (plats.length ? '<br>' : '') + esc(v.notas);
-    const head = [fdate(v.fecha), v.momento, v.servicio, v.nota == null ? '' : dec(v.nota), v.gasto == null ? '' : eur(v.gasto)].filter(Boolean).join(' · ');
+    if (v.notas) body += (plats.length ? '<br>' : '') + md(v.notas);
+    const head = [df(v.fecha), v.momento, v.servicio, v.nota == null ? '' : dec(v.nota), v.gasto == null ? '' : eur(v.gasto)].filter(Boolean).join(' · ');
     const fotos = sortedFotos(v);
     return '<div class="vt">' +
       '<div class="vt-head"><h4>' + esc(head) + '</h4><button class="btn vt-edit" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button></div>' +
@@ -649,7 +658,7 @@
       '</div>';
   }
   function histPhoto(v, p) {
-    const cap = p.pie ? '<div class="ph-cap">' + esc(p.pie) + '</div>' : '';
+    const cap = p.pie ? '<div class="ph-cap">' + md(p.pie) + '</div>' : '';
     return '<div class="ph hist-ph" data-hv="' + esc(v.id) + '" data-hpid="' + esc(p.id) + '">' +
       '<div class="ph-img"><img data-hp="' + esc(p.id) + '" alt="' + esc(p.pie || 'Foto') + '"></div>' + cap + '</div>';
   }
@@ -722,7 +731,7 @@
       const img = vwEl && vwEl.querySelector('.pv-img'); if (img) img.src = u;
     }).catch(() => toast('No se pudo cargar la foto'));
     const cap = vwEl.querySelector('.pv-cap');
-    if (cap) { cap.textContent = it.pie || ''; cap.hidden = !it.pie; }
+    if (cap) { cap.innerHTML = it.pie ? md(it.pie) : ''; cap.hidden = !it.pie; }
   }
   function closeViewer() { if (vwEl && vwEl.open) vwEl.close(); }
   function openHistViewer(vid, pid) {
@@ -899,11 +908,16 @@
     });
   }
   function loadImageFile(file) {
-    if (window.createImageBitmap) {
-      try { return createImageBitmap(file, { imageOrientation: 'from-image' }); }
-      catch (e) { return createImageBitmap(file); }
-    }
-    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+    const viaBitmap = () => {
+      if (!window.createImageBitmap) return Promise.reject(new Error('sin bitmap'));
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+    };
+    return viaBitmap().catch(() => new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => rej(new Error('formato no compatible'));
+      im.src = URL.createObjectURL(file);
+    }));
   }
   function canvasJpeg(img, maxSide, q) {
     const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
@@ -916,21 +930,25 @@
   async function uploadPhotos(fileList, visitId) {
     const v = detailVisit; if (!v) return;
     for (const file of Array.from(fileList)) {
-      if (!/^image\//i.test(file.type)) { toast('Solo se admiten imágenes'); continue; }
+      if (!isImageFile(file)) { toast('Solo se admiten imágenes'); continue; }
       if (file.size > 20 * 1024 * 1024) { toast('La imagen es demasiado grande'); continue; }
       try {
         const p = await processPhotoFile(file);
         const r = await api('uploadPhoto', { visitId: visitId, pie: '', file: { mime: 'image/jpeg', data: p.full }, thumb: { mime: 'image/jpeg', data: p.thumb } });
         v.fotos = (v.fotos || []).concat([{ id: r.id, pie: '', orden: r.orden || 0 }]);
         saveCache(); paintPhotos(v); toast('Foto subida');
-      } catch (e) { toast(errMsg(e)); }
+      } catch (e) { toast(e && e.message === 'formato no compatible' ? 'No se pudo leer la imagen (usa JPG o PNG)' : errMsg(e)); }
     }
   }
   function sortedFotos(v) { return (v.fotos || []).slice().sort((a, b) => (a.orden || 0) - (b.orden || 0)); }
 
   /* Fotos dentro del formulario */
+  function isImageFile(file) {
+    if (/^image\//i.test(file.type || '')) return true;
+    return /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i.test(file.name || '');
+  }
   async function processPhotoFile(file) {
-    const img = await loadImageFile(file);
+    const img = await loadImageFile(file).catch(() => { throw new Error('formato no compatible'); });
     const full = canvasJpeg(img, 1600, 0.8);
     const thumb = canvasJpeg(img, 400, 0.8);
     return { full: full, thumb: thumb, preview: URL.createObjectURL(b64ToBlob(thumb, 'image/jpeg')) };
@@ -942,12 +960,12 @@
     const room = 12 - f.fotos.length;
     if (files.length > room) { toast(room > 0 ? 'Máximo 12 fotos por visita' : 'Máximo 12 fotos por visita'); if (room <= 0) return; files.length = room; }
     files.forEach((file) => {
-      if (!/^image\//i.test(file.type)) { toast('Solo se admiten imágenes'); return; }
+      if (!isImageFile(file)) { toast('Solo se admiten imágenes'); return; }
       if (file.size > 20 * 1024 * 1024) { toast('La imagen es demasiado grande'); return; }
       processPhotoFile(file).then((p) => {
         f.fotos.push(Object.assign({ type: 'new', pie: '', status: 'pending' }, p));
         paintFormPhotos();
-      }).catch(() => toast('No se pudo procesar la foto'));
+      }).catch(() => toast('No se pudo leer la imagen (prueba con JPG o PNG)'));
     });
   }
   function formPhotoItem(it, i) {
@@ -957,8 +975,8 @@
     const err = it.status === 'error' ? '<div class="ph-errbox"><span class="ph-err">' + esc(it.error || 'Error') + '</span></div>' : '';
     const up = it.status === 'uploading' ? '<span class="ph-err">Subiendo…</span>' : '';
     const pie = it.type === 'existing'
-      ? '<input class="ph-input" data-fpi="' + i + '" data-fpie="' + esc(it.id) + '" maxlength="120" value="' + esc(it.pie || '') + '" placeholder="Pie de la foto (opcional)">'
-      : '<input class="ph-input" data-fpi="' + i + '" maxlength="120" value="' + esc(it.pie || '') + '" placeholder="Pie de la foto (opcional)">';
+      ? '<textarea class="ph-input" rows="1" data-fpi="' + i + '" data-fpie="' + esc(it.id) + '" maxlength="120" placeholder="Pie de la foto (opcional)">' + esc(it.pie || '') + '</textarea>'
+      : '<textarea class="ph-input" rows="1" data-fpi="' + i + '" maxlength="120" placeholder="Pie de la foto (opcional)">' + esc(it.pie || '') + '</textarea>';
     return '<div class="ph ph-form"><div class="ph-img ph-static">' + img + '</div><div class="ph-cap">' + pie + '</div>' + err + up +
       '<div class="ph-acts' + (it.status === 'error' ? ' col' : '') + '">' + (it.status === 'error' ? '<button type="button" class="btn" data-fpretry="' + i + '">Reintentar</button>' : '') + '<button type="button" class="dng" data-fprm="' + i + '">Quitar</button></div></div>';
   }
@@ -977,7 +995,7 @@
   async function uploadFormPhotoItem(item, visitId) {
     item.status = 'uploading'; paintFormPhotos();
     try {
-      const r = await api('uploadPhoto', { visitId: visitId, pie: item.pie || '', file: { mime: 'image/jpeg', data: item.full }, thumb: { mime: 'image/jpeg', data: item.thumb } });
+      const r = await api('uploadPhoto', { visitId: visitId, pie: cap1(item.pie || ''), file: { mime: 'image/jpeg', data: item.full }, thumb: { mime: 'image/jpeg', data: item.thumb } });
       item.status = 'done'; item.serverId = r.id; item.orden = r.orden || 0;
     } catch (e) { item.status = 'error'; item.error = errMsg(e); }
     paintFormPhotos();
@@ -994,8 +1012,8 @@
   function photoItem(p, i, n) {
     const editing = pieEditId === p.id;
     const cap = editing
-      ? '<input class="ph-input" data-pie="' + esc(p.id) + '" maxlength="120" value="' + esc(p.pie) + '" placeholder="Pie de la foto">'
-      : (p.pie ? esc(p.pie) : '<span class="ph-nopie">Sin pie</span>');
+      ? '<textarea class="ph-input" rows="1" data-pie="' + esc(p.id) + '" maxlength="120" placeholder="Pie de la foto">' + esc(p.pie) + '</textarea>'
+      : (p.pie ? md(p.pie) : '<span class="ph-nopie">Sin pie</span>');
     return '<div class="ph" data-ph-id="' + esc(p.id) + '"><button type="button" class="ph-img" data-a="ph-view" data-id="' + esc(p.id) + '"><img data-ph="' + esc(p.id + '|thumb') + '" alt="' + esc(p.pie || 'Foto') + '"></button>' +
       '<div class="ph-cap">' + cap + '</div>' +
       '<div class="ph-acts"><button type="button" data-a="ph-pie" data-id="' + esc(p.id) + '">' + (editing ? 'Listo' : 'Pie') + '</button>' +
@@ -1023,14 +1041,14 @@
     const favBtn = '<button class="btn' + (state.favs[fk] ? ' fav-on' : '') + '" type="button" data-a="fav-toggle" data-dlg="visit" data-key="' + esc(fk) + '" data-nombre="' + esc(v.restaurante) + '" data-ciudad="' + esc(v.ciudad || '') + '"><i class="dt-ic">' + icon('heart') + '</i>Favorito</button>';
     const row = (a, b, ic) => '<dt>' + (ic ? '<i class="dt-ic">' + icon(ic) + '</i>' : '') + a + '</dt><dd>' + b + '</dd>';
     const paint = (m, em) => {
-      $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([fdate(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
+      $('#dlg').innerHTML = '<div class="dl"><h2>' + esc(v.restaurante) + '</h2><p class="meta">' + esc([df(v.fecha), v.ciudad].filter(Boolean).join(' · ')) + '</p><dl>' +
         row('Momento', esc(v.momento || '—'), 'clock') + row('Consumo', esc(v.servicio || '—'), 'bag') + row('Tipo de comida', v.dietas && v.dietas.length ? esc(v.dietas.join(' · ')) : '—', 'leaf') + row('Tipo', esc(v.tipo || '—'), 'tag') + row('Cocina', esc(v.cocina || '—'), 'flame') + row('Gasto', v.gasto == null ? '—' : eur(v.gasto), 'coin') +
         row('Comida', (v.comida || '—') + ' de 5', 'star') + row('Experiencia', (v.experiencia || '—') + ' de 5', 'star') + row('Calidad/precio', (v.calidad || '—') + ' de 5', 'star') +
         row('Nota media', v.nota == null ? '—' : '<b>' + dec(v.nota) + '</b> / 5', 'star') + row('¿Volveríamos?', esc(v.volveriamos || '—'), 'heart') +
         row('Plato favorito de ' + esc(PERSONAS[0] || 'Ana'), esc(v.platoAna || '—'), 'plate') + row('Plato favorito de ' + esc(PERSONAS[1] || 'Paola'), esc(v.platoPaola || '—'), 'plate') +
         '</dl><div class="dl-mapbox">' + (hasCoords ? '<div class="dl-map"><div class="dl-leafmap" id="dl-leafmap"></div></div>' : (em ? '<div class="dl-map"><iframe src="' + esc(em) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de ' + esc(v.restaurante) + '"></iframe></div>' : '')) + '</div>' +
         (m ? '<p class="dl-maplink"><a class="btn" href="' + esc(m) + '" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir en Google Maps</a></p>' : '') +
-        (v.notas ? '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('note') + '</i>Notas</span></div><div class="tx">' + esc(v.notas) + '</div>' : '') +
+        (v.notas ? '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('note') + '</i>Notas</span></div><div class="tx">' + md(v.notas) + '</div>' : '') +
         '<div class="dl-photos" id="dl-photos"></div>' +
         '<div class="btns">' + favBtn + '<button class="btn" type="button" data-a="close">Cerrar</button><button class="btn" type="button" data-a="edit" data-id="' + esc(v.id) + '">Editar</button>' +
         '<button class="btn dng" type="button" data-a="del" data-id="' + esc(v.id) + '">Borrar</button></div></div>';
@@ -1100,7 +1118,7 @@
     $('#view-anadir').innerHTML = '<div class="formwrap"><h1 class="h">' + (edit ? 'Editar visita' : 'Nueva visita') + '</h1><form id="f" novalidate>' +
       '<div class="fgrid">' +
       '<div class="fld full"><label class="lab" for="f-restaurante">' + lic('Restaurante', 'store') + '</label><input id="f-restaurante" name="restaurante" list="dl-rest" autocomplete="off" placeholder="Casa Lola" value="' + esc(f.restaurante) + '"><p class="err" id="e-restaurante" hidden>Escribe el nombre del restaurante</p></div>' +
-      '<div class="fld"><label class="lab" for="f-fecha">' + lic('Fecha', 'cal') + '</label><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
+      '<div class="fld"><label class="lab" for="f-fecha">' + lic('Fecha', 'cal') + '</label><div class="fdate-row"><input id="f-fecha" name="fecha" type="date" value="' + esc(f.fecha) + '"' + (f.fecha ? '' : ' hidden') + '><span class="fdate-unk" id="f-fecha-unk"' + (f.fecha ? ' hidden' : '') + '>-- / -- / ----</span><button class="btn' + (f.fecha ? '' : ' tgl-on') + '" type="button" id="f-fdesc" aria-pressed="' + (f.fecha ? 'false' : 'true') + '">Fecha desconocida</button></div><p class="err" id="e-fecha" hidden>Elige una fecha</p></div>' +
       choice('servicio', 'Consumo', SERVICIOS, f.servicio, false, false) +
       choice('momento', 'Momento', MOMENTOS, f.momento, false, true) +
       '<div class="fld"><label class="lab" for="f-ciudad">' + lic('Ciudad', 'pin') + '</label><input id="f-ciudad" name="ciudad" list="dl-city" autocomplete="off" placeholder="Barcelona" value="' + esc(f.ciudad) + '"><p class="err" id="e-ciudad" hidden>Escribe la ciudad</p></div>' +
@@ -1138,7 +1156,7 @@
     const bad = [];
     const chk = (k, ok) => { fieldErr(k, !ok); if (!ok) bad.push(k); };
     chk('restaurante', f.restaurante.trim().length > 0);
-    chk('fecha', /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
+    chk('fecha', f.fecha === '' || /^\d{4}-\d{2}-\d{2}$/.test(f.fecha));
     chk('ciudad', f.ciudad.trim().length > 0);
     const cocinaEff = f.cocina === 'Otra' ? String(f.cocinaCustom || '').trim() : String(f.cocina || '').trim();
     chk('cocina', cocinaEff.length > 0);
@@ -1161,7 +1179,7 @@
       tipo: f.tipo, cocina: cocinaEff, gasto: f.gasto === '' ? null : num(f.gasto),
       comida: f.comida || '', experiencia: f.experiencia || '', calidad: f.calidad || '', volveriamos: f.volveriamos,
       dietas: Array.isArray(f.dietas) ? f.dietas.slice() : dietList(f.dietas),
-      maps: f.maps.trim(), notas: f.notas.trim(), platoAna: (f.platoAna || '').trim(), platoPaola: (f.platoPaola || '').trim()
+      maps: f.maps.trim(), notas: cap1(f.notas.trim()), platoAna: cap1((f.platoAna || '').trim()), platoPaola: cap1((f.platoPaola || '').trim())
     };
     saveCustomCocina(cocinaEff);
     const btn = $('#f-go'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'Guardando…';
@@ -1409,18 +1427,27 @@
     dlg.addEventListener('keydown', (e) => {
       const t = e.target;
       if (!t || !t.classList || !t.classList.contains('ph-input')) return;
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const id = t.dataset.pie;
-        api('updatePhoto', { id: id, pie: t.value.slice(0, 120) }).then(() => {
-          if (detailVisit) { const p = (detailVisit.fotos || []).find((x) => x.id === id); if (p) p.pie = t.value.slice(0, 120); saveCache(); }
-          pieEditId = null; paintPhotos(detailVisit); toast('Pie guardado');
-        }).catch((err) => toast(errMsg(err)));
-      } else if (e.key === 'Escape') { pieEditId = null; paintPhotos(detailVisit); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); mdBold(t); return; }
+      if (e.key === 'Escape') { t.dataset.cancelPie = '1'; pieEditId = null; paintPhotos(detailVisit); }
+    });
+    dlg.addEventListener('focusout', (e) => {
+      const t = e.target;
+      if (!t || !t.classList || !t.classList.contains('ph-input') || !t.dataset.pie || t.dataset.cancelPie) return;
+      const id = t.dataset.pie, val = cap1(t.value.slice(0, 120));
+      api('updatePhoto', { id: id, pie: val }).then(() => {
+        if (detailVisit) { const p = (detailVisit.fotos || []).find((x) => x.id === id); if (p) p.pie = val; saveCache(); }
+        if (pieEditId === id) { pieEditId = null; paintPhotos(detailVisit); }
+        toast('Pie guardado');
+      }).catch((err) => toast(errMsg(err)));
+    });
+    dlg.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.classList && t.classList.contains('ph-input')) autosize(t);
     });
 
     const phFile = document.createElement('input');
-    phFile.type = 'file'; phFile.id = 'ph-file'; phFile.accept = 'image/*'; phFile.multiple = true; phFile.hidden = true;
+    phFile.type = 'file'; phFile.id = 'ph-file'; phFile.accept = 'image/*,.heic,.heif,.webp,.avif'; phFile.multiple = true;
+    phFile.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
     document.body.appendChild(phFile);
     phFile.addEventListener('change', () => {
       const fs = phFile.files, tgt = photoTarget; phFile.value = ''; photoTarget = null;
@@ -1444,7 +1471,7 @@
     form.addEventListener('change', (e) => {
       const t = e.target;
       if (t.dataset && t.dataset.fpie) {
-        api('updatePhoto', { id: t.dataset.fpie, pie: t.value.slice(0, 120) }).catch((err) => toast(errMsg(err)));
+        api('updatePhoto', { id: t.dataset.fpie, pie: cap1(t.value.slice(0, 120)) }).catch((err) => toast(errMsg(err)));
         return;
       }
       if (t.id === 'f-cocina') { if (state.form) state.form.cocina = t.value; renderForm(); return; }
@@ -1478,12 +1505,41 @@
         }
         fieldErr(k, false); updateNota(); return;
       }
+      if (e.target.id === 'f-fdesc') {
+        const d = $('#f-fecha'), u = $('#f-fecha-unk'), b = e.target;
+        const wasUnknown = state.form && state.form.fecha === '';
+        if (wasUnknown) {
+          const v = d && d.value ? d.value : today();
+          state.form.fecha = v;
+          if (d) { d.value = v; d.hidden = false; }
+          if (u) u.hidden = true;
+          b.classList.remove('tgl-on'); b.setAttribute('aria-pressed', 'false');
+        } else {
+          if (d) d.hidden = true;
+          if (u) u.hidden = false;
+          if (state.form) state.form.fecha = '';
+          b.classList.add('tgl-on'); b.setAttribute('aria-pressed', 'true');
+        }
+        fieldErr('fecha', false);
+        return;
+      }
       if (e.target.id === 'f-cancel') { state.editId = null; state.form = formDefaults(); location.hash = '#visitas'; }
       if (e.target.id === 'f-addphotos') { photoTarget = null; const fi = $('#ph-file'); if (fi) fi.click(); return; }
       const rm = e.target.closest('[data-fprm]');
       if (rm) { removeFormPhoto(parseInt(rm.dataset.fprm, 10)); return; }
       const rt = e.target.closest('[data-fpretry]');
       if (rt && state.editId) { uploadFormPhotoItem(state.form.fotos[parseInt(rt.dataset.fpretry, 10)], state.editId); return; }
+    });
+    form.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (!t || !t.tagName) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && (t.tagName === 'TEXTAREA' || t.classList.contains('ph-input'))) { e.preventDefault(); mdBold(t); return; }
+      if (e.key === 'Enter' && t.tagName === 'INPUT' && !/^(checkbox|radio|file|hidden|button|submit|range|color)$/.test(t.type || 'text')) {
+        e.preventDefault();
+        const flds = $$('input,select,textarea', form).filter((el) => el.offsetParent !== null && !el.disabled && el.type !== 'hidden');
+        const i = flds.indexOf(t);
+        if (i >= 0 && i < flds.length - 1) flds[i + 1].focus();
+      }
     });
     form.addEventListener('submit', (e) => { e.preventDefault(); submitForm(); });
   }
