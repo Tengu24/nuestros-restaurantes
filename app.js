@@ -961,7 +961,7 @@
   function loadLibheif() {
     if (window.libheif) return unwrapLibheif(window.libheif).then((lh) => {
       if (lh && lh.HeifDecoder) return lh;
-      throw new Error('libheif sin HeifDecoder');
+      throw new Error('libheif sin HeifDecoder: tipo=' + typeof lh + ' keys=' + (lh ? Object.keys(lh).slice(0, 12).join(',') : 'null'));
     });
     if (!libheifPromise) {
       libheifPromise = new Promise((res, rej) => {
@@ -970,7 +970,7 @@
         s.onload = () => {
           if (!window.libheif) return rej(new Error('libheif-bundle.js no definió nada'));
           unwrapLibheif(window.libheif).then((lh) => {
-            if (lh && lh.HeifDecoder) res(lh); else rej(new Error('libheif sin HeifDecoder: ' + Object.keys(lh || {}).slice(0, 8).join(',')));
+            if (lh && lh.HeifDecoder) res(lh); else rej(new Error('libheif sin HeifDecoder: tipo=' + typeof lh + ' keys=' + (lh ? Object.keys(lh).slice(0, 12).join(',') : 'null')));
           }).catch(rej);
         };
         s.onerror = () => rej(new Error('no se pudo cargar libheif-bundle.js'));
