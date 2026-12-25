@@ -947,16 +947,29 @@
     if (/^image\//i.test(file.type || '')) return true;
     return /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i.test(file.name || '');
   }
+  let heic2anyPromise = null;
+  function loadHeic2any() {
+    if (typeof heic2any === 'function') return Promise.resolve(heic2any);
+    if (!heic2anyPromise) {
+      heic2anyPromise = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'heic2any.js';
+        s.onload = () => (typeof heic2any === 'function' ? res(heic2any) : rej(new Error('heic2any no definió la función')));
+        s.onerror = () => rej(new Error('no se pudo cargar heic2any.js'));
+        document.head.appendChild(s);
+      });
+    }
+    return heic2anyPromise;
+  }
   async function decodeImage(file) {
     try { return await loadImageFile(file); }
     catch (e) {
-      if (typeof heic2any === 'function') {
-        try {
-          const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
-          const blob = Array.isArray(out) ? out[0] : out;
-          return await loadImageFile(blob);
-        } catch (e2) { console.warn('Conversión HEIC falló:', e2); }
-      } else { console.warn('heic2any no está cargada'); }
+      try {
+        const h = await loadHeic2any();
+        const out = await h({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+        const blob = Array.isArray(out) ? out[0] : out;
+        return await loadImageFile(blob);
+      } catch (e2) { console.warn('Conversión HEIC falló:', e2); }
       throw new Error('formato no compatible');
     }
   }
