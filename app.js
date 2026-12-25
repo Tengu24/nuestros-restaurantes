@@ -2,7 +2,7 @@
   'use strict';
 
   const API_BASE = (typeof API_URL !== 'undefined' && API_URL) ? API_URL : '';
-  const K = { key: 'sitios_password', cache: 'sitios_cache', theme: 'sitios_theme', city: '', cocinas: 'sitios_cocinas', favs: 'sitios_favs' };
+  const K = { token: 'sitios_token', cache: 'sitios_cache', theme: 'sitios_theme', city: '', cocinas: 'sitios_cocinas', favs: 'sitios_favs' };
   const TIPOS = ['Restaurante', 'Bar', 'Cafetería', 'Heladería', 'Coctelería', 'Buffet'];
   const COCINAS = ['Española', 'Italiana', 'Japonesa', 'Mexicana', 'China', 'India', 'Tailandesa', 'Coreana', 'Vietnamita', 'Griega', 'Libanesa/Árabe', 'Francesa', 'Mediterránea', 'Peruana', 'Hamburguesa', 'Pizza', 'Kebab', 'Tapas'];
   const VOLS = ['Sí', 'Tal vez', 'No'];
@@ -89,10 +89,24 @@
   }
   function sum(arr) { return arr.reduce((s, x) => s + (typeof x === 'number' && isFinite(x) ? x : 0), 0); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+  function isGmapsUrl(u) {
+    try {
+      const x = new URL(u), h = x.hostname.toLowerCase();
+      if (h === 'maps.app.goo.gl') return true;
+      if (h !== 'goo.gl' && h !== 'google.com' && h !== 'www.google.com' && h !== 'maps.google.com') return false;
+      return x.pathname.indexOf('/maps') === 0;
+    } catch (e) { return false; }
+  }
+  function isGmapsShort(u) {
+    try {
+      const x = new URL(u), h = x.hostname.toLowerCase();
+      return h === 'maps.app.goo.gl' || (h === 'goo.gl' && x.pathname.indexOf('/maps') === 0);
+    } catch (e) { return false; }
+  }
   function mapsQuery(url) {
     try {
       const u = new URL(url); const host = u.hostname; const s = u.pathname + u.search;
-      if (/(goo\.gl|maps\.app\.goo\.gl)/.test(host)) return '';
+      if (isGmapsShort(url)) return '';
       const at = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
       const d3 = s.match(/!3d(-?\d+(?:\.\d+)?)/); const d4 = s.match(/!4d(-?\d+(?:\.\d+)?)/);
       if (d3 && d4) return d3[1] + ',' + d4[1];
@@ -110,8 +124,8 @@
     if (q) return 'https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&t=&z=15&ie=UTF8&iwloc=&hl=es&output=embed';
     try {
       const u = new URL(url);
-      if (/(goo\.gl|maps\.app\.goo\.gl)/.test(u.hostname)) return '';
-      if (/(google\.|maps\.)/.test(u.hostname)) return u.href + (u.href.includes('?') ? '&' : '?') + 'output=embed';
+      if (isGmapsShort(url)) return '';
+      if (/(^|\.)google\.com$/i.test(u.hostname)) return u.href + (u.href.includes('?') ? '&' : '?') + 'output=embed';
     } catch (e) {}
     const plain = String(url || '');
     return plain ? 'https://maps.google.com/maps?q=' + encodeURIComponent(plain) + '&t=&z=15&ie=UTF8&iwloc=&hl=es&output=embed' : '';
@@ -213,10 +227,15 @@
 
   function api(action, data) {
     data = data || {};
-    const password = read(K.key) || '';
-    const fail = (msg, code) => { const e = new Error(msg || 'server'); e.code = code || (msg && /contraseña/i.test(msg) ? 'auth' : 'server'); return Promise.reject(e); };
-    if (!password) return fail('auth', 'auth');
-    const payload = { action: action, password: password };
+    const fail = (msg, code) => { const e = new Error(msg || 'server'); e.code = code || 'server'; return Promise.reject(e); };
+    const payload = { action: action };
+    if (action === 'login') payload.password = data.password;
+    else if (action === 'logout') payload.token = read(K.token) || '';
+    else {
+      const token = read(K.token) || '';
+      if (!token) return fail('auth', 'auth');
+      payload.token = token;
+    }
     if (action === 'add' || action === 'update') payload.visit = data;
     else if (action === 'delete') payload.id = data.id;
     else if (action === 'resolveMaps') payload.url = data.url;
@@ -227,7 +246,11 @@
     else if (action === 'fav') { payload.key = data.key; payload.nombre = data.nombre; payload.ciudad = data.ciudad; payload.on = data.on; }
     return fetch(API_BASE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
       .then((r) => r.json()).then((j) => {
-        if (!j || !j.ok) return fail((j && j.error) || 'server');
+        if (!j || !j.ok) {
+          const code = j && (j.code === 'auth' || j.code === 'config') ? j.code : (j && j.code === 'wait' ? 'wait' : 'server');
+          return fail((j && j.error) || 'server', code);
+        }
+        if (action === 'login') return { ok: true, token: j.token };
         if (action === 'list') return { ok: true, rows: (j.visits || []).map(normalizeRow), favs: j.favs || [] };
         if (action === 'resolveMaps') return { ok: true, url: j.url || data.url };
         if (action === 'add' || action === 'update') { const row = Object.assign({}, data, { id: j.id || data.id }); return { ok: true, row: normalizeRow(row) }; }
@@ -285,11 +308,21 @@
     if (msg) { er.textContent = msg; er.hidden = false; } else { er.hidden = true; }
     setTimeout(() => $('#lg-pass').focus(), 30);
   }
-  function logout() { store(K.key, null); state.visits = []; state.favs = {}; store(K.cache, null); store(K.favs, null); renderAll(); }
+  function login(password) {
+    return api('login', { password: password }).then((j) => {
+      if (j && j.token) store(K.token, j.token);
+      return j;
+    });
+  }
+  function logout() {
+    api('logout', {}).catch(() => {});
+    clearPhotoCache();
+    store(K.token, null); state.visits = []; state.favs = {}; store(K.cache, null); store(K.favs, null); renderAll();
+  }
 
   /* ---------- Navegación ---------- */
   function go(view) {
-    if (state.view === 'anadir' && view !== 'anadir' && state.editId) { state.editId = null; state.form = formDefaults(); }
+    if (state.view === 'anadir' && view !== 'anadir' && state.editId) { state.editId = null; clearFormPreviews(); state.form = formDefaults(); }
     state.view = view;
     VIEWS.forEach((v) => { const s = $('#view-' + v); if (s) s.hidden = v !== view; });
     $$('.nav a').forEach((a) => { if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -894,6 +927,21 @@
   /* ---------- Fotos ---------- */
   let detailVisit = null, photoTarget = null, pieEditId = null;
   const photoCache = {};
+  function revokeUrl(u) { try { URL.revokeObjectURL(u); } catch (e) { /* noop */ } }
+  function gcPhotoCache(keep) {
+    keep = keep || {};
+    Object.keys(photoCache).forEach((k) => {
+      if (!keep[k]) { revokeUrl(photoCache[k]); delete photoCache[k]; }
+    });
+  }
+  function clearPhotoCache() {
+    Object.keys(photoCache).forEach((k) => revokeUrl(photoCache[k]));
+    Object.keys(photoCache).forEach((k) => delete photoCache[k]);
+  }
+  function clearFormPreviews() {
+    const f = state.form;
+    ((f && f.fotos) || []).forEach((it) => { if (it && it.preview) revokeUrl(it.preview); });
+  }
   function b64ToBlob(b64, mime) {
     const bin = atob(b64); const arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -947,37 +995,45 @@
     if (/^image\//i.test(file.type || '')) return true;
     return /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i.test(file.name || '');
   }
-  let libheifPromise = null;
-  function unwrapLibheif(v) {
-    return Promise.resolve(v).then((x) => {
-      if (x && typeof x.then === 'function') return x.then((y) => unwrapLibheif(y));
-      if (x && x.default && !x.HeifDecoder) return unwrapLibheif(x.default);
-      if (typeof x === 'function' && !x.HeifDecoder) {
-        try { return unwrapLibheif(x()); } catch (e) { return x; }
-      }
-      return x;
-    });
-  }
-  function loadLibheif() {
-    if (window.libheif) return unwrapLibheif(window.libheif).then((lh) => {
-      if (lh && lh.HeifDecoder) return lh;
-      throw new Error('libheif sin HeifDecoder: tipo=' + typeof lh + ' keys=' + (lh ? Object.keys(lh).slice(0, 12).join(',') : 'null'));
-    });
-    if (!libheifPromise) {
-      libheifPromise = new Promise((res, rej) => {
+  let libheifScriptPromise = null;
+  function ensureLibheifScript() {
+    if (window.libheif) return Promise.resolve();
+    if (!libheifScriptPromise) {
+      libheifScriptPromise = new Promise((res, rej) => {
         const s = document.createElement('script');
         s.src = 'libheif-bundle.js';
-        s.onload = () => {
-          if (!window.libheif) return rej(new Error('libheif-bundle.js no definió nada'));
-          unwrapLibheif(window.libheif).then((lh) => {
-            if (lh && lh.HeifDecoder) res(lh); else rej(new Error('libheif sin HeifDecoder: tipo=' + typeof lh + ' keys=' + (lh ? Object.keys(lh).slice(0, 12).join(',') : 'null')));
-          }).catch(rej);
-        };
+        s.onload = res;
         s.onerror = () => rej(new Error('no se pudo cargar libheif-bundle.js'));
         document.head.appendChild(s);
       });
     }
-    return libheifPromise;
+    return libheifScriptPromise;
+  }
+  async function resolveCandidate(v) {
+    let x = await Promise.resolve(v);
+    for (let i = 0; i < 4; i++) {
+      if (x && x.HeifDecoder) return x;
+      if (x && typeof x.then === 'function') { x = await x; continue; }
+      if (typeof x === 'function') { try { x = await Promise.resolve(x()); } catch (e) { return x; } continue; }
+      if (x && x.default) { x = x.default; continue; }
+      return x;
+    }
+    return x;
+  }
+  async function getHeifModule() {
+    await ensureLibheifScript();
+    const raw = [window.libheif, window.libheif && window.libheif.default, window.libheif && window.libheif.HeifDecoder];
+    let mod = null;
+    for (const c of raw) {
+      try {
+        const x = await resolveCandidate(c);
+        if (x && x.HeifDecoder) { mod = x; break; }
+        if (x && !mod) mod = x;
+      } catch (e) { /* probar siguiente */ }
+    }
+    for (let i = 0; i < 100 && !(mod && mod.HeifDecoder); i++) await new Promise((r) => setTimeout(r, 100));
+    if (mod && mod.HeifDecoder) return mod;
+    throw new Error('libheif no expone HeifDecoder');
   }
   function decodeHeicLibheif(lh, file) {
     return file.arrayBuffer().then((buf) => new Promise((res, rej) => {
@@ -1001,7 +1057,7 @@
     try { return await loadImageFile(file); }
     catch (e) {
       try {
-        const lh = await loadLibheif();
+        const lh = await getHeifModule();
         return await decodeHeicLibheif(lh, file);
       } catch (e2) { console.warn('Conversión HEIC falló:', e2); }
       throw new Error('formato no compatible');
@@ -1051,6 +1107,9 @@
       const img = box.querySelector('img[data-fpimg="' + i + '"]');
       if (img) photoObjectUrl(it.id, 'thumb').then((u) => { img.src = u; }).catch(() => {});
     });
+    const keep = {};
+    items.forEach((it) => { if (it.type === 'existing') { keep[it.id + '|thumb'] = 1; keep[it.id + '|full'] = 1; } });
+    gcPhotoCache(keep);
   }
   async function uploadFormPhotoItem(item, visitId) {
     item.status = 'uploading'; paintFormPhotos();
@@ -1065,6 +1124,7 @@
     const it = f.fotos[i]; if (!it) return;
     if (!confirm('¿Quitar esta foto?')) return;
     if (it.type === 'existing' && state.editId) api('deletePhoto', { id: it.id }).catch((e) => toast(errMsg(e)));
+    if (it.preview) revokeUrl(it.preview);
     f.fotos.splice(i, 1);
     paintFormPhotos();
   }
@@ -1090,6 +1150,9 @@
       const parts = img.dataset.ph.split('|');
       photoObjectUrl(parts[0], parts[1] || 'thumb').then((u) => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
     });
+    const keep = {};
+    fotos.forEach((p) => { keep[p.id + '|thumb'] = 1; keep[p.id + '|full'] = 1; });
+    gcPhotoCache(keep);
   }
 
   /* ---------- Detalle ---------- */
@@ -1120,7 +1183,7 @@
     const embed = maps ? mapsEmbed(maps) : '';
     const box = paint(maps, embed);
     initDetailMap(v);
-    if (!hasCoords && maps && !embed && /(goo\.gl|maps\.app\.goo\.gl)/.test(maps)) {
+    if (!hasCoords && maps && !embed && isGmapsShort(maps)) {
       if (box) box.innerHTML = '<p class="note">Resolviendo mapa…</p>';
       let done = false;
       const finish = (html) => { if (done || !box) return; done = true; box.innerHTML = html || ''; };
@@ -1286,6 +1349,7 @@
         return;
       }
       const was = state.editId;
+      clearFormPreviews();
       state.editId = null; state.form = formDefaults();
       toast(was ? 'Cambios guardados' : 'Visita guardada');
       if (location.hash === '#visitas') go('visitas'); else location.hash = '#visitas';
@@ -1312,21 +1376,21 @@
     $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
     $('#btn-sync').addEventListener('click', () => load(true));
     $('#btn-logout').addEventListener('click', () => { logout(); showLogin(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && read(K.key) && Date.now() - lastLoad > 60000) load(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && read(K.token) && Date.now() - lastLoad > 60000) load(); });
 
     $('#lg-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const p = $('#lg-pass').value; const er = $('#lg-err');
       if (!p) { er.textContent = 'Escribe la contraseña'; er.hidden = false; return; }
       const btn = $('#lg-go'); btn.disabled = true; er.hidden = true;
-      store(K.key, p);
-      api('list').then((j) => {
+      login(p).then(() => api('list')).then((j) => {
         applyList(j);
         saveCache(); lastLoad = Date.now(); state.offline = false;
         $('#login').hidden = true; $('#lg-pass').value = ''; route(); renderAll();
       }).catch((err) => {
-        store(K.key, null);
-        er.textContent = err.code === 'auth' ? 'Contraseña incorrecta' : errMsg(err); er.hidden = false;
+        const m = err && err.message;
+        er.textContent = (m && m !== 'server') ? m : 'No se pudo conectar. Inténtalo de nuevo.';
+        er.hidden = false;
       }).then(() => { btn.disabled = false; });
     });
 
@@ -1429,7 +1493,7 @@
       if (a === 'close') dlg.close();
       if (a === 'edit') {
         const v = state.visits.find((x) => x.id === b.dataset.id); if (!v) return;
-        dlg.close(); state.editId = v.id; state.form = formFrom(v);
+        dlg.close(); state.editId = v.id; clearFormPreviews(); state.form = formFrom(v);
         if (location.hash === '#anadir') go('anadir'); else location.hash = '#anadir';
       }
       if (a === 'del') {
@@ -1583,7 +1647,7 @@
         fieldErr('fecha', false);
         return;
       }
-      if (e.target.id === 'f-cancel') { state.editId = null; state.form = formDefaults(); location.hash = '#visitas'; }
+      if (e.target.id === 'f-cancel') { clearFormPreviews(); state.editId = null; state.form = formDefaults(); location.hash = '#visitas'; }
       if (e.target.id === 'f-addphotos') { photoTarget = null; const fi = $('#ph-file'); if (fi) fi.click(); return; }
       const rm = e.target.closest('[data-fprm]');
       if (rm) { removeFormPhoto(parseInt(rm.dataset.fprm, 10)); return; }
@@ -1619,7 +1683,8 @@
     }
     route();
     setTimeout(loadLeaflet, 1500);
-    if (!read(K.key)) showLogin(); else load();
+    store('sitios_password', null);
+    if (!read(K.token)) showLogin(); else load();
   }
   boot();
 })();
