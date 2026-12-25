@@ -947,8 +947,20 @@
     if (/^image\//i.test(file.type || '')) return true;
     return /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i.test(file.name || '');
   }
+  function isHeic(file) { return /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || ''); }
+  async function decodeImage(file) {
+    try { return await loadImageFile(file); }
+    catch (e) {
+      if (typeof heic2any === 'function' && isHeic(file)) {
+        const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+        const blob = Array.isArray(out) ? out[0] : out;
+        return loadImageFile(blob);
+      }
+      throw new Error('formato no compatible');
+    }
+  }
   async function processPhotoFile(file) {
-    const img = await loadImageFile(file).catch(() => { throw new Error('formato no compatible'); });
+    const img = await decodeImage(file).catch(() => { throw new Error('formato no compatible'); });
     const full = canvasJpeg(img, 1600, 0.8);
     const thumb = canvasJpeg(img, 400, 0.8);
     return { full: full, thumb: thumb, preview: URL.createObjectURL(b64ToBlob(thumb, 'image/jpeg')) };
