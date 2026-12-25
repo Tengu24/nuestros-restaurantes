@@ -1,5 +1,5 @@
-const CACHE = 'nuestros-sitios-v197';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'heic2any.js', 'leaflet.js', 'leaflet.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'nuestros-sitios-v198';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'libheif-bundle.js', 'leaflet.js', 'leaflet.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
