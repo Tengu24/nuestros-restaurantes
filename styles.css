@@ -343,24 +343,28 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dl-photos { margin-top: 14px; }
 .ph-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .ph-head .lab { margin: 0; }
-.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
-.ph { border: 0.5px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface2); }
-.ph-img { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: var(--etiqueta); cursor: zoom-in; }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
+.ph { border: 0; background: transparent; border-radius: 16px; overflow: hidden; }
+.ph-img { display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; background: var(--etiqueta); cursor: zoom-in; border-radius: 16px; overflow: hidden; }
 .ph-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ph-cap { padding: 6px 8px; font-size: 12px; min-height: 30px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ph-nopie { color: var(--mut); font-style: italic; }
-.ph-input { width: 100%; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; padding: 0; outline: none; min-height: 0; resize: none; overflow: hidden; }
+.ph-cap { padding: 7px 2px 0; font-size: 12.5px; min-height: 0; color: var(--mut); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ph-form .ph-cap { padding: 7px 0 0; }
+.ph-nopie { color: var(--mut); font-style: italic; opacity: .7; }
+.ph-input { width: 100%; border: 0.5px solid var(--line); border-radius: 9px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 12.5px; padding: 7px 9px; outline: none; min-height: 0; resize: none; overflow: hidden; }
+.ph-input:focus { border-color: var(--primaria); }
 .fdate-row { display: flex; gap: 8px; align-items: center; }
 .fdate-row input { flex: 1; min-width: 0; }
 .fdate-row .btn { flex: none; white-space: nowrap; min-height: 44px; padding: 0 16px; font-size: 14px; }
 .fdate-unk { flex: 1; min-width: 0; display: flex; align-items: center; background: var(--surface2); border: 0.5px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; color: var(--mut); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
 .btn.tgl-on { background: var(--primaria); color: var(--sobre-primaria); border-color: var(--primaria); }
-.ph-acts { display: flex; gap: 8px; padding: 0 8px 8px; }
-.ph-acts button { flex: 1; min-height: 32px; border: 0.5px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; padding: 0 6px; }
+.ph-acts { display: flex; gap: 2px; padding: 3px 0 0; }
+.ph-acts button { flex: 1; min-height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--mut); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; padding: 0 6px; }
+.ph-acts button:hover { color: var(--primaria); background: var(--secundaria); }
 #f-photos { margin-bottom: 12px; }
 #f-addphotos { margin-top: 2px; }
 .ph-acts button:disabled { opacity: .35; cursor: default; }
 .ph-acts button.dng { color: var(--danger); }
+.ph-acts button.dng:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .ph-acts.col { flex-direction: column; }
 .ph-acts.col button { width: 100%; }
 .ph-static { cursor: default; }

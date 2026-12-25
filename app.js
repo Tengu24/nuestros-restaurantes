@@ -243,6 +243,7 @@
     else if (action === 'updatePhoto') { payload.id = data.id; payload.pie = data.pie; payload.orden = data.orden; }
     else if (action === 'deletePhoto') payload.id = data.id;
     else if (action === 'photo') { payload.id = data.id; payload.size = data.size; }
+    else if (action === 'photos') { payload.ids = data.ids; payload.size = data.size; }
     else if (action === 'fav') { payload.key = data.key; payload.nombre = data.nombre; payload.ciudad = data.ciudad; payload.on = data.on; }
     return fetch(API_BASE, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
       .then((r) => r.json()).then((j) => {
@@ -251,6 +252,7 @@
           return fail((j && j.error) || 'server', code);
         }
         if (action === 'login') return { ok: true, token: j.token };
+        if (action === 'photos') return { ok: true, photos: j.photos || {} };
         if (action === 'list') return { ok: true, rows: (j.visits || []).map(normalizeRow), favs: j.favs || [] };
         if (action === 'resolveMaps') return { ok: true, url: j.url || data.url };
         if (action === 'add' || action === 'update') { const row = Object.assign({}, data, { id: j.id || data.id }); return { ok: true, row: normalizeRow(row) }; }
@@ -698,7 +700,7 @@
   function openPlace(key) {
     const g = placeGroups().find((x) => x.key === key); if (!g) return;
     placeCtx = { visits: g.visits, key: g.key, nombre: g.name, ciudad: g.ciudad };
-    detailVisit = null; pieEditId = null;
+    detailVisit = null;
     const tags = g.dietas.map((d) => '<span class="pill v-tag">' + esc(d) + '</span>').join('');
     const allFotos = [];
     g.visits.forEach((v) => sortedFotos(v).forEach((p) => allFotos.push({ v: v, p: p })));
@@ -750,6 +752,7 @@
   }
   function openViewer(items, idx) {
     vwItems = items || []; vwIdx = idx || 0;
+    loadPhotos(vwItems.map((i) => i.id), 'full');
     const d = ensureViewer();
     if (!d.open) { try { d.showModal(); } catch (e) { /* ya abierto */ } }
     showViewer(vwIdx);
@@ -925,18 +928,29 @@
   }
 
   /* ---------- Fotos ---------- */
-  let detailVisit = null, photoTarget = null, pieEditId = null;
+  let detailVisit = null, photoTarget = null;
   const photoCache = {};
+  let photoLru = [];
+  function touchPhoto(key) {
+    const i = photoLru.indexOf(key);
+    if (i >= 0) photoLru.splice(i, 1);
+    photoLru.push(key);
+  }
   function revokeUrl(u) { try { URL.revokeObjectURL(u); } catch (e) { /* noop */ } }
   function gcPhotoCache(keep) {
     keep = keep || {};
-    Object.keys(photoCache).forEach((k) => {
-      if (!keep[k]) { revokeUrl(photoCache[k]); delete photoCache[k]; }
-    });
+    const limit = 40;
+    for (let i = 0; i < photoLru.length && Object.keys(photoCache).length > limit; i++) {
+      const k = photoLru[i];
+      if (keep[k] || !photoCache[k]) continue;
+      revokeUrl(photoCache[k]); delete photoCache[k];
+    }
+    photoLru = photoLru.filter((k) => photoCache[k]);
   }
   function clearPhotoCache() {
     Object.keys(photoCache).forEach((k) => revokeUrl(photoCache[k]));
     Object.keys(photoCache).forEach((k) => delete photoCache[k]);
+    photoLru = [];
   }
   function clearFormPreviews() {
     const f = state.form;
@@ -952,8 +966,22 @@
     if (photoCache[key]) return Promise.resolve(photoCache[key]);
     return api('photo', { id: id, size: size }).then((j) => {
       const u = URL.createObjectURL(b64ToBlob(j.data, j.mime));
-      photoCache[key] = u; return u;
+      photoCache[key] = u; touchPhoto(key); return u;
     });
+  }
+  function loadPhotos(ids, size) {
+    const need = (ids || []).filter((id, i, a) => id && a.indexOf(id) === i && !photoCache[id + ':' + size]);
+    if (!need.length) return Promise.resolve({});
+    return api('photos', { ids: need, size: size }).then((j) => {
+      const map = {};
+      Object.keys(j.photos || {}).forEach((id) => {
+        const p = j.photos[id];
+        const u = URL.createObjectURL(b64ToBlob(p.data, p.mime));
+        photoCache[id + ':' + size] = u; touchPhoto(id + ':' + size); map[id] = u;
+      });
+      return map;
+    }).catch(() => Promise.all(need.map((id) => photoObjectUrl(id, size).then((u) => ({ id: id, u: u })).catch(() => null)))
+      .then((list) => { const m = {}; list.forEach((x) => { if (x) m[x.id] = x.u; }); return m; }));
   }
   function loadImageFile(file) {
     const viaBitmap = () => {
@@ -1102,14 +1130,19 @@
     box.innerHTML = items.length
       ? '<div class="ph-grid">' + items.map((it, i) => formPhotoItem(it, i)).join('') + '</div>'
       : '<p class="note">Sin fotos.</p>';
-    items.forEach((it, i) => {
-      if (it.type !== 'existing') return;
-      const img = box.querySelector('img[data-fpimg="' + i + '"]');
-      if (img) photoObjectUrl(it.id, 'thumb').then((u) => { img.src = u; }).catch(() => {});
+    const ids = items.filter((it) => it.type === 'existing').map((it) => it.id);
+    loadPhotos(ids, 'thumb').then((map) => {
+      items.forEach((it, i) => {
+        if (it.type !== 'existing') return;
+        const img = box.querySelector('img[data-fpimg="' + i + '"]');
+        const u = map[it.id] || photoCache[it.id + ':thumb'];
+        if (img && u) img.src = u;
+      });
     });
     const keep = {};
     items.forEach((it) => { if (it.type === 'existing') { keep[it.id + '|thumb'] = 1; keep[it.id + '|full'] = 1; } });
     gcPhotoCache(keep);
+    $$('#f-photos textarea.ph-input').forEach(autosize);
   }
   async function uploadFormPhotoItem(item, visitId) {
     item.status = 'uploading'; paintFormPhotos();
@@ -1129,26 +1162,22 @@
     paintFormPhotos();
   }
 
-  function photoItem(p, i, n) {
-    const editing = pieEditId === p.id;
-    const cap = editing
-      ? '<textarea class="ph-input" rows="1" data-pie="' + esc(p.id) + '" maxlength="120" placeholder="Pie de la foto">' + esc(p.pie) + '</textarea>'
-      : (p.pie ? md(p.pie) : '<span class="ph-nopie">Sin pie</span>');
-    return '<div class="ph" data-ph-id="' + esc(p.id) + '"><button type="button" class="ph-img" data-a="ph-view" data-id="' + esc(p.id) + '"><img data-ph="' + esc(p.id + '|thumb') + '" alt="' + esc(p.pie || 'Foto') + '"></button>' +
-      '<div class="ph-cap">' + cap + '</div>' +
-      '<div class="ph-acts"><button type="button" data-a="ph-pie" data-id="' + esc(p.id) + '">' + (editing ? 'Listo' : 'Pie') + '</button>' +
-      '<button type="button" data-a="ph-mv" data-id="' + esc(p.id) + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>‹</button>' +
-      '<button type="button" data-a="ph-mv" data-id="' + esc(p.id) + '" data-d="1"' + (i === n - 1 ? ' disabled' : '') + '>›</button>' +
-      '<button type="button" class="dng" data-a="ph-del" data-id="' + esc(p.id) + '">✕</button></div></div>';
+  function photoItem(p) {
+    const cap = p.pie ? '<div class="ph-cap">' + md(p.pie) + '</div>' : '';
+    return '<div class="ph" data-ph-id="' + esc(p.id) + '"><button type="button" class="ph-img" data-a="ph-view" data-id="' + esc(p.id) + '"><img data-ph="' + esc(p.id + '|thumb') + '" alt="' + esc(p.pie || 'Foto') + '"></button>' + cap + '</div>';
   }
   function paintPhotos(v) {
     const box = $('#dl-photos'); if (!box || !v) return;
     const fotos = sortedFotos(v);
-    box.innerHTML = '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('cam') + '</i>Fotos' + (fotos.length ? ' (' + fotos.length + ')' : '') + '</span><button class="btn" type="button" data-a="ph-add" data-id="' + esc(v.id) + '">Añadir foto</button></div>' +
-      (fotos.length ? '<div class="ph-grid">' + fotos.map((p, i) => photoItem(p, i, fotos.length)).join('') + '</div>' : '<p class="note">Sin fotos todavía.</p>');
-    $$('#dl-photos img[data-ph]').forEach((img) => {
-      const parts = img.dataset.ph.split('|');
-      photoObjectUrl(parts[0], parts[1] || 'thumb').then((u) => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
+    box.innerHTML = '<div class="ph-head"><span class="lab"><i class="dt-ic">' + icon('cam') + '</i>Fotos' + (fotos.length ? ' (' + fotos.length + ')' : '') + '</span></div>' +
+      (fotos.length ? '<div class="ph-grid">' + fotos.map((p) => photoItem(p)).join('') + '</div>' : '<p class="note">Sin fotos todavía.</p>');
+    const ids = $$('#dl-photos img[data-ph]').map((img) => img.dataset.ph.split('|')[0]);
+    loadPhotos(ids, 'thumb').then((map) => {
+      $$('#dl-photos img[data-ph]').forEach((img) => {
+        const id = img.dataset.ph.split('|')[0];
+        const u = map[id] || photoCache[id + ':thumb'];
+        if (u) img.src = u;
+      });
     });
     const keep = {};
     fotos.forEach((p) => { keep[p.id + '|thumb'] = 1; keep[p.id + '|full'] = 1; });
@@ -1158,7 +1187,7 @@
   /* ---------- Detalle ---------- */
   function openDetail(id) {
     const v = state.visits.find((x) => x.id === id); if (!v) return;
-    detailVisit = v; pieEditId = null;
+    detailVisit = v;
     const hasCoords = v.lat != null && v.lng != null && isFinite(v.lat) && isFinite(v.lng);
     const fk = favKey(v.restaurante, v.ciudad);
     const favBtn = '<button class="btn' + (state.favs[fk] ? ' fav-on' : '') + '" type="button" data-a="fav-toggle" data-dlg="visit" data-key="' + esc(fk) + '" data-nombre="' + esc(v.restaurante) + '" data-ciudad="' + esc(v.ciudad || '') + '"><i class="dt-ic">' + icon('heart') + '</i>Favorito</button>';
@@ -1525,48 +1554,6 @@
         if (location.hash === '#anadir') go('anadir'); else location.hash = '#anadir';
         return;
       }
-      if (a === 'ph-pie') { pieEditId = pieEditId === b.dataset.id ? null : b.dataset.id; paintPhotos(detailVisit); return; }
-      if (a === 'ph-del') {
-        if (b.dataset.phsure !== '1') { b.dataset.phsure = '1'; b.textContent = '¿Borrar?'; return; }
-        b.disabled = true;
-        api('deletePhoto', { id: b.dataset.id }).then(() => {
-          if (detailVisit) { detailVisit.fotos = (detailVisit.fotos || []).filter((p) => p.id !== b.dataset.id); saveCache(); paintPhotos(detailVisit); }
-          toast('Foto borrada');
-        }).catch((err) => { b.disabled = false; toast(errMsg(err)); });
-        return;
-      }
-      if (a === 'ph-mv') {
-        const v = detailVisit; if (!v) return;
-        const fotos = sortedFotos(v);
-        const i = fotos.findIndex((p) => p.id === b.dataset.id);
-        const j = i + parseInt(b.dataset.d, 10);
-        if (i < 0 || j < 0 || j >= fotos.length) return;
-        const tmp = fotos[i].orden || 0; fotos[i].orden = fotos[j].orden || 0; fotos[j].orden = tmp;
-        api('updatePhoto', { id: fotos[i].id, orden: fotos[i].orden }).then(() => api('updatePhoto', { id: fotos[j].id, orden: fotos[j].orden }))
-          .then(() => { v.fotos = fotos; saveCache(); paintPhotos(v); })
-          .catch((err) => toast(errMsg(err)));
-        return;
-      }
-    });
-    dlg.addEventListener('keydown', (e) => {
-      const t = e.target;
-      if (!t || !t.classList || !t.classList.contains('ph-input')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); mdBold(t); return; }
-      if (e.key === 'Escape') { t.dataset.cancelPie = '1'; pieEditId = null; paintPhotos(detailVisit); }
-    });
-    dlg.addEventListener('focusout', (e) => {
-      const t = e.target;
-      if (!t || !t.classList || !t.classList.contains('ph-input') || !t.dataset.pie || t.dataset.cancelPie) return;
-      const id = t.dataset.pie, val = cap1(t.value.slice(0, 120));
-      api('updatePhoto', { id: id, pie: val }).then(() => {
-        if (detailVisit) { const p = (detailVisit.fotos || []).find((x) => x.id === id); if (p) p.pie = val; saveCache(); }
-        if (pieEditId === id) { pieEditId = null; paintPhotos(detailVisit); }
-        toast('Pie guardado');
-      }).catch((err) => toast(errMsg(err)));
-    });
-    dlg.addEventListener('input', (e) => {
-      const t = e.target;
-      if (t && t.classList && t.classList.contains('ph-input')) autosize(t);
     });
 
     const phFile = document.createElement('input');
@@ -1586,6 +1573,7 @@
       if (t.dataset && t.dataset.fpi !== undefined) {
         const it = state.form && state.form.fotos ? state.form.fotos[parseInt(t.dataset.fpi, 10)] : null;
         if (it) it.pie = t.value.slice(0, 120);
+        autosize(t);
         return;
       }
       if (t.tagName === 'TEXTAREA') autosize(t);
