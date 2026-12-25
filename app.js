@@ -952,6 +952,9 @@
     return Promise.resolve(v).then((x) => {
       if (x && typeof x.then === 'function') return x.then((y) => unwrapLibheif(y));
       if (x && x.default && !x.HeifDecoder) return unwrapLibheif(x.default);
+      if (typeof x === 'function' && !x.HeifDecoder) {
+        try { return unwrapLibheif(x()); } catch (e) { return x; }
+      }
       return x;
     });
   }
